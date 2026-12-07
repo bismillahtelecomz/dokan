@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>সিভি ও বায়োডাটা — বিসমিল্লাহ টেলিকম</title>
+<style>
+:root{
+  --bg:#eef2f4; --panel:#fff; --ink:#0d2420; --muted:#66796f; --line:#d9e2e6;
+  --brand:#0e6b63; --brand2:#1d4f8c; --brand3:#6b3fa0; --gold:#f59e0b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55;
+  font-family:'Hind Siliguri','Noto Sans Bengali','SolaimanLipi',system-ui,-apple-system,'Segoe UI',sans-serif}
+header{background:linear-gradient(135deg,var(--brand),var(--brand2) 55%,var(--brand3));color:#fff;
+  padding:11px 16px;display:flex;align-items:center;gap:10px;position:relative;flex-wrap:wrap}
+header::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;
+  background:linear-gradient(90deg,#ff8a3d,#ffd93d,#4ade80,#38bdf8,#a78bfa)}
+header h1{font-size:17px;margin:0;font-weight:700}
+header .sub{font-size:11.5px;opacity:.85}
+.grow{flex:1}
+.hbtn{background:rgba(255,255,255,.17);border:none;color:#fff;border-radius:10px;padding:9px 13px;
+  font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
+.hbtn:hover{background:rgba(255,255,255,.3)}
+.hbtn.main{background:#fff;color:#0e6b63}
+
+.wrap{display:grid;grid-template-columns:minmax(320px,430px) 1fr;gap:14px;padding:14px;align-items:start}
+@media(max-width:1000px){ .wrap{grid-template-columns:1fr} }
+.panel{background:var(--panel);border-radius:16px;box-shadow:0 2px 12px rgba(9,42,38,.08);padding:14px}
+.sec{border:1.5px solid var(--line);border-radius:13px;margin-bottom:10px;background:#fbfdfd;overflow:hidden}
+.sec>summary{cursor:pointer;padding:11px 13px;font-weight:800;font-size:14px;color:var(--brand2);
+  background:linear-gradient(180deg,#f3f8fb,#eef5fa);list-style:none;display:flex;align-items:center;gap:8px}
+.sec>summary::-webkit-details-marker{display:none}
+.sec>summary::after{content:'▾';margin-left:auto;color:var(--muted)}
+.sec[open]>summary::after{content:'▴'}
+.sec .body{padding:6px 13px 14px}
+label.fl{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 4px}
+input,textarea,select{width:100%;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;
+  font-family:inherit;font-size:14px;background:#fff;color:var(--ink);outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--brand)}
+.row2{display:flex;gap:8px}
+.row2>*{flex:1;min-width:0}
+.addbtn{width:100%;margin-top:9px;border:1.5px dashed #9fc2bd;background:#f4fbfa;color:#0b5a52;
+  border-radius:10px;padding:9px;font-weight:800;font-size:13px;cursor:pointer;font-family:inherit}
+.item{border:1.5px solid var(--line);border-radius:11px;padding:9px;margin-top:9px;background:#fff;position:relative}
+.item .rm{position:absolute;top:6px;right:7px;border:none;background:#fdf1f1;color:#b91c1c;border-radius:8px;
+  width:24px;height:24px;cursor:pointer;font-weight:800;line-height:1}
+.photoRow{display:flex;gap:10px;align-items:center}
+.photoPrev{width:66px;height:66px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#db2777);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px;overflow:hidden;flex:0 0 66px}
+.photoPrev img{width:100%;height:100%;object-fit:cover}
+
+/* ---------- A4 প্রিভিউ ---------- */
+.previewWrap{position:sticky;top:14px}
+.previewBox{background:#dfe6e8;border-radius:14px;padding:12px;overflow:auto;max-height:calc(100vh - 90px)}
+.scaler{transform-origin:top left;margin:0 auto}
+.sheet{width:210mm;min-height:297mm;background:#fff;box-shadow:0 8px 26px rgba(0,0,0,.2);
+  padding:16mm 15mm;color:#111;font-size:11.5pt;line-height:1.5;position:relative}
+.sheet *{box-sizing:border-box}
+.sheet.lang-en{font-family:Georgia,'Times New Roman',serif}
+.sheet.lang-en.t-modern{font-family:Arial,'Helvetica Neue',sans-serif}
+.cvtitle{font-size:11pt;letter-spacing:3px;color:#0e6b63;font-weight:700;margin-bottom:2px}
+
+/* টেমপ্লেট ১ — ক্লাসিক বায়োডাটা */
+.t-classic .phead{text-align:center;border-bottom:2.5px solid #0e6b63;padding-bottom:7px}
+.t-classic .phead h2{margin:0;font-size:21pt;color:#0e6b63;letter-spacing:.3px}
+.t-classic .phead .en{font-size:11pt;color:#555;margin-top:2px}
+.t-classic .phead .role{display:inline-block;background:#e9f6f4;color:#0b5a52;border-radius:999px;
+  padding:2px 12px;font-size:10pt;margin-top:6px;font-weight:700}
+.t-classic .pfoto{width:28mm;height:28mm;border-radius:50%;object-fit:cover;border:2.5px solid #0e6b63;margin:8px auto 0;display:block}
+.t-classic h3{font-size:12.5pt;color:#fff;background:linear-gradient(135deg,#0e6b63,#1d4f8c);
+  display:inline-block;padding:3px 12px;border-radius:999px;margin:12px 0 7px}
+.t-classic table{width:100%;border-collapse:collapse;font-size:11pt}
+.t-classic td{padding:3.5px 4px;vertical-align:top;border-bottom:1px dotted #cfd8d6}
+.t-classic td.k{width:32%;font-weight:700;color:#0e6b63}
+.t-classic .decl{font-size:10pt;color:#444;margin-top:6px}
+.t-classic .sign{text-align:right;font-size:10pt;margin-top:12px;border-top:1px dashed #999;padding-top:4px;width:60mm;margin-left:auto}
+
+/* টেমপ্লেট ২ — মডার্ন সাইডবার */
+.t-modern{padding:0;display:flex;min-height:297mm}
+.t-modern .side{width:64mm;background:linear-gradient(180deg,#0e6b63,#1d4f8c 65%,#6b3fa0);color:#fff;padding:12mm 7mm}
+.t-modern .side .ph{width:34mm;height:34mm;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.85);display:block;margin:0 auto 6mm}
+.t-modern .side h1{font-size:16pt;margin:0 0 2px;line-height:1.25;text-align:center}
+.t-modern .side .en{text-align:center;font-size:9.5pt;opacity:.9}
+.t-modern .side .role{text-align:center;background:rgba(255,255,255,.18);border-radius:999px;padding:3px 8px;font-size:9pt;margin-top:5px;font-weight:700}
+.t-modern .side h4{font-size:10pt;letter-spacing:.6px;margin:7mm 0 2mm;border-bottom:1px solid rgba(255,255,255,.4);padding-bottom:2px}
+.t-modern .side p{margin:2px 0;font-size:9.5pt;line-height:1.5;word-break:break-word}
+.t-modern .main{flex:1;padding:12mm 9mm}
+.t-modern .main h3{font-size:12pt;color:#0e6b63;border-left:4px solid #0e6b63;padding-left:8px;margin:0 0 6px}
+.t-modern .blk{margin-bottom:6mm}
+.t-modern .row{margin-bottom:3mm;font-size:10.5pt}
+.t-modern .row b{color:#123}
+.t-modern .row .mt{color:#666;font-size:9.5pt}
+
+/* টেমপ্লেট ৩ — মিনিমাল */
+.t-minimal{padding:0}
+.t-minimal .top{padding:12mm 15mm 8mm;border-bottom:3px solid #0d9488}
+.t-minimal .top h2{margin:0;font-size:22pt;color:#0d9488}
+.t-minimal .top .en{font-size:11pt;color:#555}
+.t-minimal .top .meta{font-size:10pt;color:#444;margin-top:5px}
+.t-minimal .pfoto{width:26mm;height:26mm;border-radius:50%;object-fit:cover;float:right;border:2.5px solid #0d9488;margin-left:6mm}
+.t-minimal .in{padding:6mm 15mm}
+.t-minimal h3{font-size:11.5pt;color:#0d9488;text-transform:uppercase;letter-spacing:.8px;
+  border-bottom:1px solid #d5e3e1;padding-bottom:3px;margin:5mm 0 3mm}
+.t-minimal .row{margin-bottom:2.5mm;font-size:10.5pt}
+.t-minimal .row .mt{color:#666;font-size:9.5pt}
+
+/* ---------- প্রিন্ট ---------- */
+#printArea{display:none}
+@media print{
+  body>*{display:none!important}
+  body.printing #printArea{display:block!important}
+  @page{size:A4;margin:0}
+  #printArea .sheet{box-shadow:none;width:210mm;min-height:297mm;page-break-after:avoid}
+}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,14px);background:#0d2420;color:#fff;
+  padding:11px 18px;border-radius:12px;font-size:14px;font-weight:700;opacity:0;transition:.25s;pointer-events:none;z-index:99}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.hint{font-size:12px;color:var(--muted);line-height:1.6}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font-size:13px;
+  font-weight:700;cursor:pointer;color:var(--muted);font-family:inherit}
+.chip.on{background:linear-gradient(135deg,#0e6b63,#1d4f8c);color:#fff;border-color:transparent}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🧾 সিভি ও বায়োডাটা</h1>
+    <div class="sub">বিসমিল্লাহ টেলিকম · তথ্য দিন → A4 প্রিন্ট/PDF</div>
+  </div>
+  <div class="grow"></div>
+  <button class="hbtn" id="sampleBtn">📋 নমুনা</button>
+  <button class="hbtn" id="clearBtn">✕ নতুন</button>
+  <button class="hbtn main" id="printBtn">🖨️ প্রিন্ট / PDF</button>
+</header>
+
+<div class="wrap">
+  <!-- ফর্ম -->
+  <section class="panel">
+    <label class="fl" style="margin-top:0">ভাষা / Language</label>
+    <div class="chips" id="langChips" style="margin-bottom:12px">
+      <button class="chip on" data-lang="bn">🇧🇩 বাংলা</button>
+      <button class="chip" data-lang="en">🇬🇧 English</button>
+    </div>
+
+    <label class="fl" style="margin-top:0">ডিজাইন</label>
+    <div class="chips" id="tplChips">
+      <button class="chip on" data-tpl="t-classic">ক্লাসিক বায়োডাটা</button>
+      <button class="chip" data-tpl="t-modern">মডার্ন সিভি</button>
+      <button class="chip" data-tpl="t-minimal">মিনিমাল</button>
+    </div>
+
+    <details class="sec" open>
+      <summary>👤 মৌলিক তথ্য</summary>
+      <div class="body">
+        <div class="photoRow">
+          <div class="photoPrev" id="photoPrev">👤</div>
+          <div style="flex:1">
+            <input type="file" id="photoFile" accept="image/*" hidden />
+            <button class="addbtn" style="margin-top:0" id="photoBtn">📷 ছবি যোগ করুন</button>
+            <button class="addbtn" style="margin-top:6px;border-color:#f0c9c9;color:#b91c1c;background:#fdf3f3" id="photoRm">ছবি সরান</button>
+          </div>
+        </div>
+        <label class="fl">নাম (বাংলা)</label><input id="f_name" placeholder="যেমন: মোঃ রফিকুল ইসলাম" />
+        <label class="fl">নাম (English)</label><input id="f_nameEn" placeholder="Md. Rafiqul Islam" />
+        <label class="fl">পদ / পেশা</label><input id="f_role" placeholder="যেমন: হিসাবরক্ষক / শিক্ষক" />
+        <div class="row2">
+          <div><label class="fl">পিতার নাম</label><input id="f_father" /></div>
+          <div><label class="fl">মাতার নাম</label><input id="f_mother" /></div>
+        </div>
+        <div class="row2">
+          <div><label class="fl">জন্মতারিখ</label><input id="f_dob" placeholder="০১ জানুয়ারি ১৯৯৫" /></div>
+          <div><label class="fl">রক্তের গ্রুপ</label><input id="f_blood" placeholder="B+" /></div>
+        </div>
+        <div class="row2">
+          <div><label class="fl">জাতীয়তা</label><input id="f_nation" value="বাংলাদেশী" /></div>
+          <div><label class="fl">ধর্ম</label><input id="f_religion" placeholder="ইসলাম" /></div>
+        </div>
+        <div class="row2">
+          <div><label class="fl">বৈবাহিক অবস্থা</label><input id="f_marital" placeholder="বিবাহিত / অবিবাহিত" /></div>
+          <div><label class="fl">এনআইডি</label><input id="f_nid" /></div>
+        </div>
+        <div class="row2">
+          <div><label class="fl">মোবাইল</label><input id="f_phone" placeholder="01XXXXXXXXX" /></div>
+          <div><label class="fl">ইমেইল</label><input id="f_email" /></div>
+        </div>
+        <label class="fl">ঠিকানা</label>
+        <textarea id="f_address" rows="2" placeholder="গ্রাম/বাজার, ডাকঘর, উপজেলা, জেলা"></textarea>
+        <label class="fl">অভীপ্সা / Career Objective (ঐচ্ছিক)</label>
+        <textarea id="f_objective" rows="3" placeholder="যেমন: একটি প্রতিষ্ঠানে হিসাবরক্ষক পদে কাজ করার সুযোগ চাই…"></textarea>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>🎓 শিক্ষাগত যোগ্যতা</summary>
+      <div class="body">
+        <div id="eduList"></div>
+        <button class="addbtn" id="addEdu">+ শিক্ষা যোগ করুন</button>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>💼 অভিজ্ঞতা</summary>
+      <div class="body">
+        <div id="expList"></div>
+        <button class="addbtn" id="addExp">+ অভিজ্ঞতা যোগ করুন</button>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>⭐ দক্ষতা ও ভাষা</summary>
+      <div class="body">
+        <label class="fl">দক্ষতা (কমা দিয়ে আলাদা করুন)</label>
+        <input id="f_skills" placeholder="কম্পিউটার, MS Word, হিসাবরক্ষণ, বাংলা টাইপিং" />
+        <label class="fl">ভাষা</label>
+        <input id="f_langs" placeholder="বাংলা, ইংরেজি" />
+        <label class="fl">শখ / আগ্রহ (ঐচ্ছিক)</label>
+        <input id="f_hobby" />
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>📞 রেফারেন্স</summary>
+      <div class="body">
+        <div id="refList"></div>
+        <button class="addbtn" id="addRef">+ রেফারেন্স যোগ করুন</button>
+      </div>
+    </details>
+
+    <div class="hint" style="margin-top:8px">
+      সব তথ্য আপনার ব্রাউজারেই সেভ থাকে — ইন্টারনেট বা কোনো সার্ভারে যায় না।
+      প্রিন্ট ডায়ালগে গিয়ে <b>Destination → Save as PDF</b> দিলে PDF ফাইল পাবেন।
+    </div>
+  </section>
+
+  <!-- প্রিভিউ -->
+  <section class="previewWrap">
+    <div class="previewBox" id="previewBox">
+      <div class="scaler" id="scaler">
+        <div class="sheet t-classic" id="sheet"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="printArea"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+var LS='cv.v1';
+var BN='০১২৩৪৫৬৭৮৯';
+function bn(x){ return String(x).replace(/[0-9]/g,function(d){return BN[+d];}); }
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function toast(m){ var t=$('toast'); t.textContent=m; t.classList.add('on');
+  clearTimeout(t._t); t._t=setTimeout(function(){t.classList.remove('on');},2200); }
+
+var data={
+  tpl:'t-classic', lang:'bn',
+  photo:'',
+  name:'', nameEn:'', role:'', father:'', mother:'', dob:'', blood:'',
+  nation:'বাংলাদেশী', religion:'', marital:'', nid:'', phone:'', email:'', address:'',
+  objective:'', edu:[], exp:[], skills:'', langs:'', hobby:'', refs:[]
+};
+var FIELDS=['name','nameEn','role','father','mother','dob','blood','nation','religion',
+            'marital','nid','phone','email','address','objective','skills','langs','hobby'];
+
+/* ---------- সেভ / লোড ---------- */
+function save(){
+  try{ localStorage.setItem(LS, JSON.stringify(data)); }catch(e){}
+}
+function load(){
+  try{
+    var raw=localStorage.getItem(LS);
+    if(!raw) return false;
+    var d=JSON.parse(raw);
+    if(!d) return false;
+    Object.keys(d).forEach(function(k){ data[k]=d[k]; });
+    return true;
+  }catch(e){ return false; }
+}
+
+/* ---------- ফর্ম <-> data ---------- */
+function fillForm(){
+  FIELDS.forEach(function(k){ var el=$('f_'+k); if(el) el.value=data[k]||''; });
+  renderEdu(); renderExp(); renderRef(); renderPhoto();
+}
+function readForm(){
+  FIELDS.forEach(function(k){ var el=$('f_'+k); if(el) data[k]=el.value; });
+  save(); render();
+}
+document.querySelectorAll('input,textarea').forEach(function(el){
+  el.addEventListener('input',readForm);
+  el.addEventListener('change',readForm);
+});
+
+/* ---------- ডাইনামিক লিস্ট ---------- */
+function renderEdu(){
+  var box=$('eduList'); box.innerHTML='';
+  data.edu.forEach(function(e,i){
+    var d=document.createElement('div'); d.className='item';
+    d.innerHTML='<button class="rm" data-rm="edu" data-i="'+i+'">✕</button>'+
+      '<label class="fl" style="margin-top:2px">পরীক্ষা</label><input data-k="exam" data-i="'+i+'" value="'+esc(e.exam)+'" placeholder="এসএসসি / এইচএসসি / স্নাতক">'+
+      '<label class="fl">প্রতিষ্ঠান</label><input data-k="inst" data-i="'+i+'" value="'+esc(e.inst)+'" placeholder="স্কুল/কলেজের নাম">'+
+      '<div class="row2"><div><label class="fl">বোর্ড / বিশ্ববিদ্যালয়</label><input data-k="board" data-i="'+i+'" value="'+esc(e.board)+'" placeholder="ঢাকা / জাতীয় বিশ্ববিদ্যালয়"></div>'+
+      '<div><label class="fl">পাসের বছর</label><input data-k="year" data-i="'+i+'" value="'+esc(e.year)+'" placeholder="২০১৮"></div></div>'+
+      '<label class="fl">ফলাফল</label><input data-k="result" data-i="'+i+'" value="'+esc(e.result)+'" placeholder="জিপিএ ৪.৫০">';
+    box.appendChild(d);
+  });
+}
+function renderExp(){
+  var box=$('expList'); box.innerHTML='';
+  data.exp.forEach(function(e,i){
+    var d=document.createElement('div'); d.className='item';
+    d.innerHTML='<button class="rm" data-rm="exp" data-i="'+i+'">✕</button>'+
+      '<label class="fl" style="margin-top:2px">প্রতিষ্ঠান</label><input data-k="org" data-i="'+i+'" value="'+esc(e.org)+'">'+
+      '<label class="fl">পদ</label><input data-k="post" data-i="'+i+'" value="'+esc(e.post)+'">'+
+      '<label class="fl">সময়কাল</label><input data-k="period" data-i="'+i+'" value="'+esc(e.period)+'" placeholder="২০২০ – ২০২৩">'+
+      '<label class="fl">দায়িত্ব / বিবরণ</label><textarea data-k="desc" data-i="'+i+'" rows="2">'+esc(e.desc)+'</textarea>';
+    box.appendChild(d);
+  });
+}
+function renderRef(){
+  var box=$('refList'); box.innerHTML='';
+  data.refs.forEach(function(e,i){
+    var d=document.createElement('div'); d.className='item';
+    d.innerHTML='<button class="rm" data-rm="refs" data-i="'+i+'">✕</button>'+
+      '<label class="fl" style="margin-top:2px">নাম</label><input data-k="name" data-i="'+i+'" value="'+esc(e.name)+'">'+
+      '<label class="fl">পদ ও প্রতিষ্ঠান</label><input data-k="post" data-i="'+i+'" value="'+esc(e.post)+'">'+
+      '<label class="fl">মোবাইল</label><input data-k="phone" data-i="'+i+'" value="'+esc(e.phone)+'">';
+    box.appendChild(d);
+  });
+}
+document.addEventListener('click',function(e){
+  var rm=e.target.closest('[data-rm]');
+  if(rm){
+    var arr=data[rm.getAttribute('data-rm')];
+    arr.splice(+rm.getAttribute('data-i'),1);
+    save();
+    if(arr===data.edu) renderEdu(); else if(arr===data.exp) renderExp(); else renderRef();
+    render(); return;
+  }
+  var lchip=e.target.closest('[data-lang]');
+  if(lchip){
+    data.lang=lchip.getAttribute('data-lang');
+    Array.prototype.forEach.call($('langChips').children,function(c){ c.classList.toggle('on',c===lchip); });
+    save(); render(); return;
+  }
+  var chip=e.target.closest('[data-tpl]');
+  if(chip){
+    data.tpl=chip.getAttribute('data-tpl');
+    Array.prototype.forEach.call($('tplChips').children,function(c){ c.classList.toggle('on',c===chip); });
+    save(); render(); return;
+  }
+});
+document.addEventListener('input',function(e){
+  var el=e.target;
+  if(el.hasAttribute && el.hasAttribute('data-k')){
+    var i=+el.getAttribute('data-i'), k=el.getAttribute('data-k'), list=null;
+    if(el.closest('#eduList')) list=data.edu;
+    else if(el.closest('#expList')) list=data.exp;
+    else if(el.closest('#refList')) list=data.refs;
+    if(list && list[i]){ list[i][k]=el.value; save(); render(); }
+  }
+});
+$('addEdu').onclick=function(){ data.edu.push({exam:'',inst:'',board:'',year:'',result:''}); save(); renderEdu(); render(); };
+$('addExp').onclick=function(){ data.exp.push({org:'',post:'',period:'',desc:''}); save(); renderExp(); render(); };
+$('addRef').onclick=function(){ data.refs.push({name:'',post:'',phone:''}); save(); renderRef(); render(); };
+
+/* ---------- ছবি ---------- */
+function renderPhoto(){
+  var p=$('photoPrev');
+  p.innerHTML = data.photo ? '<img src="'+data.photo+'" alt="">' : '👤';
+}
+$('photoBtn').onclick=function(){ $('photoFile').click(); };
+$('photoFile').onchange=function(){
+  var f=this.files&&this.files[0]; if(!f) return;
+  var fr=new FileReader();
+  fr.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      var side=Math.min(img.width,img.height);
+      var c=document.createElement('canvas'); c.width=420; c.height=420;
+      c.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,420,420);
+      data.photo=c.toDataURL('image/jpeg',0.88);
+      save(); renderPhoto(); render();
+    };
+    img.src=fr.result;
+  };
+  fr.readAsDataURL(f);
+};
+$('photoRm').onclick=function(){ data.photo=''; save(); renderPhoto(); render(); };
+
+/* ---------- রেন্ডার ---------- */
+var L={
+  bn:{cv:'বায়োডাটা',resume:'সিভি',personal:'ব্যক্তিগত তথ্য',education:'শিক্ষাগত যোগ্যতা',exp:'অভিজ্ঞতা',
+      skills:'দক্ষতা',langs:'ভাষা',hobby:'শখ',refs:'রেফারেন্স',objective:'অভীপ্সা',
+      decl:'আমি এই মর্মে ঘোষণা করছি যে, উপরের তথ্যগুলো আমার জানামতে সত্য ও সঠিক।',sign:'স্বাক্ষর',
+      name:'নাম',nameEn:'Name',father:'পিতার নাম',mother:'মাতার নাম',dob:'জন্মতারিখ',nation:'জাতীয়তা',
+      religion:'ধর্ম',marital:'বৈবাহিক অবস্থা',blood:'রক্তের গ্রুপ',nid:'এনআইডি',phone:'মোবাইল',
+      email:'ইমেইল',address:'ঠিকানা',contact:'যোগাযোগ',personal2:'ব্যক্তিগত',edu2:'শিক্ষা'},
+  en:{cv:'CURRICULUM VITAE',resume:'RESUME',personal:'Personal Information',education:'Educational Qualification',
+      exp:'Work Experience',skills:'Skills',langs:'Languages',hobby:'Interests',refs:'References',
+      objective:'Career Objective',
+      decl:'I hereby declare that the information given above is true and correct to the best of my knowledge.',
+      sign:'Signature',name:'Name',nameEn:'Name (in English)',father:"Father's Name",mother:"Mother's Name",
+      dob:'Date of Birth',nation:'Nationality',religion:'Religion',marital:'Marital Status',blood:'Blood Group',
+      nid:'National ID',phone:'Mobile',email:'Email',address:'Address',contact:'Contact',personal2:'Personal Details',edu2:'Education'}
+};
+function t(k){ var d=L[data.lang]||L.bn; return d[k]||L.bn[k]||k; }
+function row(k,v){
+  if(!v) return '';
+  return '<tr><td class="k">'+esc(k)+'</td><td>'+esc(v)+'</td></tr>';
+}
+function render(){
+  var s=$('sheet');
+  s.className='sheet '+data.tpl+(data.lang==='en'?' lang-en':'');
+  var photo = data.photo ? '<img class="pfoto" src="'+data.photo+'" alt="">' : '';
+  var eduRows=data.edu.filter(function(e){ return e.exam||e.inst; });
+  var expRows=data.exp.filter(function(e){ return e.org||e.post; });
+  var refs=data.refs.filter(function(r){ return r.name; });
+  var skills=(data.skills||'').split(',').map(function(x){return x.trim();}).filter(Boolean);
+  var langs=(data.langs||'').split(',').map(function(x){return x.trim();}).filter(Boolean);
+  var html='';
+
+  if(data.tpl==='t-modern'){
+    html+='<div class="side">'+(data.photo?'<img class="ph" src="'+data.photo+'" alt="">':'')+
+      '<h1>'+esc(data.name||(data.lang==='en'?'Your Name':'আপনার নাম'))+'</h1>'+
+      (data.nameEn?'<div class="en">'+esc(data.nameEn)+'</div>':'')+
+      (data.role?'<div class="role">'+esc(data.role)+'</div>':'')+
+      '<h4>'+t('contact')+'</h4>'+
+      (data.phone?'<p>📞 '+esc(data.phone)+'</p>':'')+
+      (data.email?'<p>✉️ '+esc(data.email)+'</p>':'')+
+      (data.address?'<p>📍 '+esc(data.address)+'</p>':'')+
+      '<h4>'+t('personal2')+'</h4>'+
+      (data.dob?'<p>'+t('dob')+': '+esc(data.dob)+'</p>':'')+
+      (data.father?'<p>'+t('father')+': '+esc(data.father)+'</p>':'')+
+      (data.mother?'<p>'+t('mother')+': '+esc(data.mother)+'</p>':'')+
+      (data.nid?'<p>'+t('nid')+': '+esc(data.nid)+'</p>':'')+
+      (data.marital?'<p>'+t('marital')+': '+esc(data.marital)+'</p>':'')+
+      (data.blood?'<p>'+t('blood')+': '+esc(data.blood)+'</p>':'')+
+      (skills.length?'<h4>'+t('skills')+'</h4>'+skills.map(function(k){return '<p>• '+esc(k)+'</p>';}).join(''):'')+
+      (langs.length?'<h4>'+t('langs')+'</h4><p>'+esc(langs.join(', '))+'</p>':'')+
+      '</div><div class="main">'+
+      (data.objective? '<div class="blk"><h3>'+t('objective')+'</h3><div class="row">'+esc(data.objective)+'</div></div>':'')+
+      '<div class="blk"><h3>'+t('education')+'</h3>'+ (eduRows.length? eduRows.map(function(e){
+          return '<div class="row"><b>'+esc(e.exam||'')+'</b><div class="mt">'+esc([e.inst,e.board,e.year].filter(Boolean).join(' · '))+
+                 (e.result?' · '+esc(e.result):'')+'</div></div>';
+        }).join('') : '<div class="row mt">—</div>')+'</div>'+
+      '<div class="blk"><h3>'+t('exp')+'</h3>'+ (expRows.length? expRows.map(function(e){
+          return '<div class="row"><b>'+esc(e.post||'')+'</b> — '+esc(e.org||'')+
+                 '<div class="mt">'+esc(e.period||'')+'</div>'+
+                 (e.desc?'<div class="mt">'+esc(e.desc)+'</div>':'')+'</div>';
+        }).join('') : '<div class="row mt">—</div>')+'</div>'+
+      (refs.length? '<div class="blk"><h3>'+t('refs')+'</h3>'+refs.map(function(r){
+          return '<div class="row"><b>'+esc(r.name)+'</b><div class="mt">'+esc([r.post,r.phone].filter(Boolean).join(' · '))+'</div></div>';
+        }).join('')+'</div>':'')+
+      '</div>';
+  } else if(data.tpl==='t-minimal'){
+    html+='<div class="top">'+photo+
+      '<h2>'+esc(data.name||(data.lang==='en'?'Your Name':'আপনার নাম'))+'</h2>'+
+      (data.nameEn?'<div class="en">'+esc(data.nameEn)+'</div>':'')+
+      '<div class="meta">'+esc([data.role,data.phone,data.email].filter(Boolean).join('  ·  '))+'</div>'+
+      '<div class="meta">'+esc(data.address||'')+'</div></div><div class="in">'+
+      (data.objective?'<h3>'+t('objective')+'</h3><div class="row">'+esc(data.objective)+'</div>':'')+
+      '<h3>'+t('edu2')+'</h3>'+(eduRows.length? eduRows.map(function(e){
+        return '<div class="row"><b>'+esc(e.exam)+'</b> — '+esc(e.inst)+'<div class="mt">'+esc([e.board,e.year,e.result].filter(Boolean).join(' · '))+'</div></div>';
+      }).join(''):'<div class="row">—</div>')+
+      '<h3>'+t('exp')+'</h3>'+(expRows.length? expRows.map(function(e){
+        return '<div class="row"><b>'+esc(e.post)+'</b>, '+esc(e.org)+'<div class="mt">'+esc(e.period)+'</div>'+(e.desc?'<div class="mt">'+esc(e.desc)+'</div>':'')+'</div>';
+      }).join(''):'<div class="row">—</div>')+
+      (skills.length?'<h3>'+t('skills')+'</h3><div class="row">'+esc(skills.join(' · '))+'</div>':'')+
+      (langs.length?'<h3>'+t('langs')+'</h3><div class="row">'+esc(langs.join(' · '))+'</div>':'')+
+      '<h3>'+t('personal')+'</h3><div class="row">'+esc([
+        data.dob?t('dob')+': '+data.dob:'', data.father?t('father')+': '+data.father:'',
+        data.mother?t('mother')+': '+data.mother:'', data.nid?t('nid')+': '+data.nid:'',
+        data.blood?t('blood')+': '+data.blood:'', data.nation?t('nation')+': '+data.nation:''
+      ].filter(Boolean).join(' · '))+'</div>'+
+      (refs.length?'<h3>'+t('refs')+'</h3>'+refs.map(function(r){
+        return '<div class="row"><b>'+esc(r.name)+'</b> — '+esc([r.post,r.phone].filter(Boolean).join(' · '))+'</div>';
+      }).join(''):'')+
+      '</div>';
+  } else {
+    html+='<div class="phead">'+
+      (data.lang==='en'?'<div class="cvtitle">'+t('cv')+'</div>':'')+
+      '<h2>'+esc(data.name||(data.lang==='en'?'Your Name':'আপনার নাম'))+'</h2>'+
+      (data.nameEn?'<div class="en">'+esc(data.nameEn)+'</div>':'')+
+      (data.role?'<div class="role">'+esc(data.role)+'</div>':'')+
+      (data.lang==='en'?'':'')+
+      photo+'</div>'+
+      (data.objective? '<h3>'+t('objective')+'</h3><table><tr><td>'+esc(data.objective)+'</td></tr></table>':'')+
+      '<h3>'+t('personal')+'</h3><table>'+
+        row(t('name'),data.name)+row(t('nameEn'),data.nameEn)+row(t('father'),data.father)+row(t('mother'),data.mother)+
+        row(t('dob'),data.dob)+row(t('nation'),data.nation)+row(t('religion'),data.religion)+
+        row(t('marital'),data.marital)+row(t('blood'),data.blood)+row(t('nid'),data.nid)+
+        row(t('phone'),data.phone)+row(t('email'),data.email)+row(t('address'),data.address)+
+      '</table>'+
+      '<h3>'+t('education')+'</h3><table>'+
+        (eduRows.length? eduRows.map(function(e){
+          return '<tr><td class="k">'+esc(e.exam)+'</td><td>'+esc(e.inst)+
+            (e.board?' · '+esc(e.board):'')+(e.year?' · '+esc(e.year):'')+(e.result?' · '+esc(e.result):'')+'</td></tr>';
+        }).join('') : '<tr><td colspan="2">—</td></tr>')+
+      '</table>'+
+      (expRows.length? '<h3>'+t('exp')+'</h3><table>'+expRows.map(function(e){
+        return '<tr><td class="k">'+esc(e.post)+'</td><td>'+esc(e.org)+(e.period?' · '+esc(e.period):'')+
+          (e.desc?'<div style="color:#555;font-size:10pt">'+esc(e.desc)+'</div>':'')+'</td></tr>';
+      }).join('')+'</table>':'')+
+      (skills.length? '<h3>'+t('skills')+'</h3><table><tr><td class="k">'+t('skills')+'</td><td>'+esc(skills.join(', '))+'</td></tr>'+
+        (langs.length?'<tr><td class="k">'+t('langs')+'</td><td>'+esc(langs.join(', '))+'</td></tr>':'')+
+        (data.hobby?'<tr><td class="k">'+t('hobby')+'</td><td>'+esc(data.hobby)+'</td></tr>':'')+'</table>':'')+
+      (refs.length? '<h3>'+t('refs')+'</h3><table>'+refs.map(function(r){
+        return '<tr><td class="k">'+esc(r.name)+'</td><td>'+esc([r.post,r.phone].filter(Boolean).join(' · '))+'</td></tr>';
+      }).join('')+'</table>':'')+
+      '<div class="decl">'+t('decl')+'</div>'+
+      '<div class="sign">'+t('sign')+'</div>';
+  }
+  s.innerHTML=html;
+  fit();
+}
+
+/* ---------- স্কেল ---------- */
+function fit(){
+  var box=$('previewBox'), sc=$('scaler'), sheet=$('sheet');
+  if(!box||!sc||!sheet) return;
+  var mm = 96/25.4;              // ১ মিমি ≈ ৩.৭৮ px (৯৬ dpi)
+  var sheetW = 210*mm;
+  var avail = box.clientWidth - 24;
+  var k = Math.min(1, avail/sheetW);
+  sc.style.transform='scale('+k+')';
+  sc.style.width=sheetW+'px';
+  sc.style.height=(sheet.offsetHeight*k)+'px';
+}
+window.addEventListener('resize',fit);
+
+/* ---------- নমুনা / নতুন ---------- */
+$('sampleBtn').onclick=function(){
+  data={
+    tpl:data.tpl, lang:data.lang, photo:data.photo,
+    name:'মোঃ রফিকুল ইসলাম', nameEn:'Md. Rafiqul Islam', role:'হিসাবরক্ষক',
+    father:'মোঃ আব্দুল করিম', mother:'মোসাঃ রাহেলা বেগম', dob:'১০ মার্চ ১৯৯৫', blood:'B+',
+    nation:'বাংলাদেশী', religion:'ইসলাম', marital:'বিবাহিত', nid:'১৯৯৫১২৩৪৫৬৭৮৯',
+    phone:'০১৮৩৫৯৭২৫২২', email:'rafiq@example.com',
+    address:'গাংনী বাজার, গাংনী, মেহেরপুর',
+    edu:[
+      {exam:'বিএসএস (হিসাববিজ্ঞান)',inst:'মেহেরপুর সরকারি কলেজ',board:'জাতীয় বিশ্ববিদ্যালয়',year:'২০১৮',result:'সিজিপিএ ৩.৫০'},
+      {exam:'এইচএসসি (ব্যবসায় শিক্ষা)',inst:'গাংনী ডিগ্রি কলেজ',board:'যশোর',year:'২০১৪',result:'জিপিএ ৪.২৫'}
+    ],
+    exp:[
+      {org:'বিসমিল্লাহ টেলিকম',post:'হিসাবরক্ষক',period:'২০২০ – বর্তমান',desc:'দৈনিক হিসাব, বিল তৈরি ও কাস্টমার ব্যবস্থাপনা।'}
+    ],
+    objective:'একটি প্রতিষ্ঠানে হিসাবরক্ষক পদে কাজ করার সুযোগ চাই, যেখানে নিজের দক্ষতা ও সততা দিয়ে প্রতিষ্ঠানের উন্নয়নে ভূমিকা রাখতে পারব।',
+    skills:'কম্পিউটার, MS Word, MS Excel, হিসাবরক্ষণ, বাংলা টাইপিং',
+    langs:'বাংলা, ইংরেজি', hobby:'পড়ালেখা ও ভ্রমণ',
+    refs:[{name:'প্রোঃ জিয়ারুল ইসলাম (বাবু)',post:'স্বত্বাধিকারী, বিসমিল্লাহ টেলিকম',phone:'০১৮৩৫৯৭২৫২২'}]
+  };
+  save(); fillForm(); render(); toast('নমুনা তথ্য বসানো হয়েছে');
+};
+$('clearBtn').onclick=function(){
+  if(!confirm('সব তথ্য মুছে নতুন করে শুরু করবেন?')) return;
+  data={tpl:data.tpl,lang:data.lang,photo:'',name:'',nameEn:'',role:'',father:'',mother:'',dob:'',blood:'',
+        nation:'বাংলাদেশী',religion:'',marital:'',nid:'',phone:'',email:'',address:'',objective:'',
+        edu:[],exp:[],skills:'',langs:'',hobby:'',refs:[]};
+  save(); fillForm(); render();
+};
+
+/* ---------- প্রিন্ট ---------- */
+$('printBtn').onclick=function(){
+  var clone=$('sheet').cloneNode(true);
+  clone.className='sheet '+data.tpl;
+  clone.style.transform='none';
+  $('printArea').innerHTML='';
+  $('printArea').appendChild(clone);
+  document.body.classList.add('printing');
+  setTimeout(function(){
+    window.print();
+    setTimeout(function(){ document.body.classList.remove('printing'); },900);
+  },200);
+};
+
+/* ---------- শুরু ---------- */
+if(load()){
+  Array.prototype.forEach.call($('tplChips').children,function(c){
+    c.classList.toggle('on', c.getAttribute('data-tpl')===data.tpl);
+  });
+  Array.prototype.forEach.call($('langChips').children,function(c){
+    c.classList.toggle('on', c.getAttribute('data-lang')===data.lang);
+  });
+}
+fillForm(); render();
+})();
+</script>
+</body>
+</html>
