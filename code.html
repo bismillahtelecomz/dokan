@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apps Script কোড কপি করুন — বিসমিল্লাহ টেলিকম</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#eef2f4;color:#0d2420;font-family:'Hind Siliguri','Noto Sans Bengali',system-ui,sans-serif;font-size:15.5px;line-height:1.6}
+  header{background:linear-gradient(135deg,#0e6b63,#1d4f8c 55%,#6b3fa0);color:#fff;padding:16px;position:relative}
+  header::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,#ff8a3d,#ffd93d,#4ade80,#38bdf8,#a78bfa)}
+  header h1{margin:0;font-size:17px}
+  header p{margin:4px 0 0;font-size:12.5px;opacity:.9}
+  main{max-width:720px;margin:0 auto;padding:14px}
+  .card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 10px rgba(9,42,38,.08);margin-bottom:12px}
+  .btn{display:block;width:100%;border:none;border-radius:12px;padding:14px;font-weight:800;font-size:15.5px;
+    font-family:inherit;color:#fff;background:linear-gradient(135deg,#0d9488,#065f46);margin-bottom:9px}
+  .btn.alt{background:#eef4f3;color:#0d2420}
+  textarea{width:100%;height:230px;font-family:ui-monospace,Menlo,monospace;font-size:11px;line-height:1.35;
+    border:1.5px solid #dbe5e4;border-radius:10px;padding:9px;background:#f8fbfb;color:#2b3a38;resize:vertical}
+  .note{background:#fdf6e8;border-right:4px solid #f59e0b;border-radius:10px;padding:10px 12px;font-size:13.5px;color:#7a5406}
+  .warn{background:#fdf1f1;border-right:4px solid #e11d48;border-radius:10px;padding:10px 12px;font-size:13.5px;color:#a11634;margin-top:9px}
+  .ok{background:#e9f6f4;border-right:4px solid #0d9488;border-radius:10px;padding:10px 12px;font-size:13.5px;color:#075e54;margin-top:9px;display:none}
+  ol{padding-left:20px;margin:6px 0}
+  li{margin-bottom:6px}
+  code{background:#eef3f4;border-radius:5px;padding:1px 6px}
+  .size{font-size:12px;color:#6a7d78;margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📋 Apps Script কোড</h1>
+  <p>বিসমিল্লাহ টেলিকম — দোকানসাথী</p>
+</header>
+<main>
+  <div class="card">
+    <ol>
+      <li>নিচের সবুজ বোতামে চাপ দিয়ে <b>পুরো কোড কপি</b> করুন</li>
+      <li><code>script.google.com</code> → New project → ভেতরের লেখা সব মুছে দিন</li>
+      <li>সেখানে <b>Paste</b> করুন → 💾 Save → Deploy</li>
+    </ol>
+    <button class="btn" id="copyBtn">📋 পুরো কোড কপি করুন</button>
+    <button class="btn alt" id="selBtn">লেখা সিলেক্ট করে দেখুন (ম্যানুয়াল কপি)</button>
+    <div class="ok" id="okMsg">✅ কপি হয়ে গেছে! এখন Apps Script-এ Paste করুন।</div>
+    <textarea id="code" readonly spellcheck="false">লোড হচ্ছে…</textarea>
+    <div class="size" id="size"></div>
+  </div>
+  <div class="card">
+    <div class="note"><b>Paste করার পরে:</b> কোডের উপরে <code>ADMIN_PIN</code> খুঁজে নিজের একটা ৪ সংখ্যার পিন বসিয়ে নিন — এটা দিয়ে সিভির পেমেন্ট অনুমোদন করবেন।</div>
+    <div class="warn">এই পাতাটা শুধু কোড কপি করার জন্য। কাজ শেষ হলে এটা মুছে ফেলা হবে।</div>
+  </div>
+</main>
+<script>
+fetch('setup-code.txt').then(r=>r.text()).then(t=>{
+  document.getElementById('code').value=t;
+  document.getElementById('size').textContent='মোট '+t.length.toLocaleString('bn')+' অক্ষর';
+}).catch(e=>{ document.getElementById('size').textContent='লোড হয়নি: '+e.message; });
+
+document.getElementById('copyBtn').onclick=async function(){
+  var ta=document.getElementById('code'), txt=ta.value;
+  try{ await navigator.clipboard.writeText(txt); }
+  catch(e){
+    ta.focus(); ta.select(); document.execCommand('copy');
+  }
+  document.getElementById('okMsg').style.display='block';
+  this.textContent='✅ কপি হয়ে গেছে';
+};
+document.getElementById('selBtn').onclick=function(){
+  var ta=document.getElementById('code'); ta.focus(); ta.select();
+  ta.scrollTop=0;
+};
+</script>
+</body>
+</html>
