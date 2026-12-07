@@ -401,6 +401,7 @@ nav.tabs button.on .ico{transform:scale(1.14)}
     <div class="card">
       <h3 style="font-size:16px;margin-bottom:8px">💾 ব্যাকআপ</h3>
       <div class="help">ফোন বদলালে বা ব্রাউজার ডেটা মুছে গেলে এই ব্যাকআপ ফাইলটা দিয়ে সব ফিরিয়ে আনা যাবে।</div>
+      <div class="help" id="storageInfo" style="margin-top:6px;color:#0e6b63"></div>
       <div class="row2" style="margin-top:10px">
         <button class="btn btn-ghost" id="exportBtn">⬇️ ব্যাকআপ নামান</button>
         <button class="btn btn-ghost" id="importBtn">⬆️ ফিরিয়ে আনুন</button>
@@ -2956,12 +2957,15 @@ function load(){
 }
 var storageOK=true;
 function save(){
-  try{ localStorage.setItem(LS, JSON.stringify(db)); }
+  try{ localStorage.setItem(LS, JSON.stringify(db)); storageOK=true; return true; }
   catch(e){
-    if(storageOK){
+    var full=/quota|exceed/i.test((e&&(e.name||'')+' '+(e.message||''))||'');
+    if(full){ toast('⚠️ ফোনের স্টোরেজ ভরে গেছে — সেটিংস → ব্যাকআপ নামিয়ে ছবি/লোগো ছোট করুন'); }
+    else if(storageOK){
       storageOK=false;
       toast('এই প্রিভিউতে ডেটা সেভ হয় না — ফাইলটা ফোনে খুললে সেভ হবে');
     }
+    return false;
   }
 }
 
@@ -3199,13 +3203,14 @@ function saveJob(andWa){
       status:'received', createdAt:now(), paid:false };
     db.jobs.unshift(job);
   }
-  save(); syncJob(job);
+  var saved=save(); syncJob(job);
   if(!apiUrl()) onceToast('অনলাইনে দেখাতে সেটিংসে Apps Script লিংকটা বসান');
   $('sheetJob').classList.remove('on');
   currentFilter='all';
   Array.prototype.forEach.call(document.querySelectorAll('#filters .chip'),function(c){c.classList.toggle('on',c.getAttribute('data-f')==='all');});
   renderJobs();
-  toast('টোকেন #'+job.token+' সংরক্ষিত ✓');
+  var lz=$('jobList'); if(lz&&lz.scrollIntoView) try{ lz.scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){}
+  toast(saved ? ('টোকেন #'+job.token+' সংরক্ষিত ✓') : '⚠️ সেভ হয়নি — ফোনের স্টোরেজ ভরে গেছে');
   if(andWa){
     var msg=fillTpl(db.settings.confirmMsg||CONFIRM_TPL, job);
     var l=waLink(job.phone,msg);
@@ -3408,6 +3413,10 @@ function renderSettings(){
   $('setOwner').value=s.owner||'';
   $('setNagad').value=s.nagad||'';
   $('setPin').value=s.adminPin||'2024';
+  if($('storageInfo')){
+    var sz=0; try{ sz=JSON.stringify(db).length; }catch(e){}
+    $('storageInfo').textContent='💾 ব্যবহৃত জায়গা: '+(sz/1024).toFixed(0)+' KB (কাজ '+db.jobs.length+'টা)';
+  }
   var lp=$('logoPrev');
   if(lp) lp.innerHTML = s.logo? '<img src="'+s.logo+'" alt="logo"/>' : '<div>'+esc((s.shopName||'ব').charAt(0))+'</div>';
   $('setPhone').value=s.phone||'';
@@ -3926,6 +3935,20 @@ $('addRateBtn').onclick=function(){
 };
 
 load(); renderAll();
+
+/* ---------- একাধিক ট্যাব/উইন্ডো সিঙ্ক ---------- */
+window.addEventListener('storage',function(e){
+  if(e && e.key===LS){ load(); renderAll(); toast('অন্য ট্যাব থেকে আপডেট এসেছে'); }
+});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden) return;
+  if($('sheetJob') && $('sheetJob').classList.contains('on')) return;
+  if($('sheetJobView') && $('sheetJobView').classList.contains('on')) return;
+  var before; try{ before=JSON.stringify(db); }catch(e){ before=''; }
+  load();
+  var after; try{ after=JSON.stringify(db); }catch(e){ after=''; }
+  if(before!==after) renderAll();
+});
 
 /* অফলাইন ক্যাশ (হোস্টিংয়ে চললে) */
 if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
