@@ -1,0 +1,22 @@
+{
+  "name": "বিসমিল্লাহ টেলিকম — দোকানসাথী",
+  "short_name": "বিসমিল্লাহ",
+  "description": "ফটো স্টুডিও, অনলাইন আবেদন ও ভূমি সেবার কাজের খাতা — বিসমিল্লাহ টেলিকম, গাংনী বাজার (জনি মার্কেট)",
+  "lang": "bn",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f5f4",
+  "theme_color": "#0e6b63",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "নতুন কাজ", "url": "./index.html#new" },
+    { "name": "সিভি বানান", "url": "./cv.html" }
+  ]
+}
