@@ -304,6 +304,13 @@ nav.tabs button.on .ico{transform:scale(1.14)}
     <div class="note green" style="margin-bottom:12px">
       <b>দোকানে টাঙিয়ে রাখুন।</b> কাস্টমার QR স্ক্যান করে দুটো পথের যেকোনোটা বেছে নেবে — WhatsApp, বা Google Drive আপলোড।
     </div>
+    <div class="card qr-card" style="border:2.5px solid #0d9488">
+      <h3 style="font-size:16.5px">⭐ একটাই QR — সব একসাথে</h3>
+      <div class="cap">এই QR স্ক্যান করলেই কাস্টমার এক পাতায় <b>সব সুবিধা</b> পাবে: WhatsApp · Google Drive আপলোড · সেবার তালিকা ও দাম · নিজে সিভি · দোকানে ফোন।</div>
+      <img id="qrOne" alt="একক QR" />
+      <div class="link" id="linkOne"></div>
+      <button class="btn btn-main" style="width:100%;margin-top:10px" id="printOneBtn">🖨️ এই এক-QR পোস্টার প্রিন্ট করুন (A4)</button>
+    </div>
     <div class="card qr-card">
       <h3 style="font-size:16px">📲 পথ ১ — WhatsApp</h3>
       <div class="cap">কাস্টমার QR স্ক্যান করলে সোজা আপনার WhatsApp চ্যাট খুলবে, ছবি পাঠাবে।</div>
@@ -3343,6 +3350,12 @@ function renderRates(){
 
 /* ---------- অনলাইন সিঙ্ক (Apps Script) ---------- */
 function apiUrl(){ var u=(db.settings.drive||'').trim(); return (u.indexOf('http')===0)? u : ''; }
+/* অ্যাপটা হোস্টিংয়ে (https) চললে কাস্টমারের একক-QR পাতার ঠিকানা */
+function siteBase(){
+  if(location.protocol!=='http:' && location.protocol!=='https:') return '';
+  return location.origin + location.pathname.replace(/[^\/]*$/,'');
+}
+function startUrl(){ var b=siteBase(); return b? (b+'start.html') : ''; }
 function statusUrl(token){ var u=apiUrl(); return u? (u+'?t='+encodeURIComponent(token)) : ''; }
 function servicesUrl(){ var u=apiUrl(); return u? (u+'?svc=1') : ''; }
 function syncJob(job, isDelete){
@@ -3387,6 +3400,14 @@ function renderQR(){
     $('qrSvc').style.display='none';
     $('linkSvc').textContent='Apps Script লিংক বসালে এখানে QR দেখা যাবে';
   }
+  if(startUrl()){
+    $('qrOne').src=qrURL(startUrl(),9);
+    $('linkOne').textContent=startUrl();
+    $('qrOne').style.display='block';
+  } else {
+    $('qrOne').style.display='none';
+    $('linkOne').textContent='হোস্টিং লিংক (github.io) থেকে খুললে এখানে QR দেখা যাবে';
+  }
   if(apiUrl()){
     $('qrCv').src=qrURL(apiUrl()+'?cv=1',8);
     $('linkCv').textContent=apiUrl()+'?cv=1';
@@ -3403,6 +3424,25 @@ function renderQR(){
     $('qrDrive').style.display='none';
     $('linkDrive').textContent='এখনো বসানো হয়নি — নিচের নিয়ম দেখুন';
   }
+}
+
+function printOnePoster(){
+  var s=db.settings, u=startUrl();
+  if(!u){ toast('হোস্টিং লিংক থেকে খুললে পোস্টার প্রিন্ট হবে'); return; }
+  var html='<div class="poster">'+
+    (s.logo? '<div style="text-align:center;margin-bottom:4mm"><img src="'+s.logo+'" style="width:30mm;height:30mm;border-radius:50%;object-fit:cover;border:3px solid #0e6b63;box-shadow:0 2px 8px rgba(0,0,0,.2)"/></div>':'')+
+    '<h2>'+esc(s.shopName||'আমার দোকান')+'</h2>'+
+    (s.owner? '<div style="font-size:13px;margin-top:2px">স্বত্বাধিকারী: '+esc(s.owner)+'</div>':'')+
+    '<div class="psub">'+esc(s.address||'')+'</div>'+
+    '<div style="text-align:center;margin:6mm 0 3mm"><img src="'+qrURL(u,12)+'" style="width:78mm;height:78mm"/></div>'+
+    '<div class="plabel" style="text-align:center;font-size:15px">একটাই QR — সব সেবা এখানে</div>'+
+    '<div style="text-align:center;font-size:12.5px;line-height:1.9;margin-top:3mm">'+
+      '💬 WhatsApp-এ ছবি পাঠান<br/>☁️ Google Drive-এ ফাইল আপলোড<br/>💰 সব সেবা ও দামের তালিকা<br/>🧾 নিজেই সিভি বানান'+
+    '</div>'+
+    '<div class="pfoot" style="margin-top:5mm">মোবাইলে QR স্ক্যান করে ছবি পাঠান — কাজ শেষে টোকেন ও বিলসহ বার্তা পাবেন।<br/><b>দ্রষ্টব্য:</b> জমির কাগজপত্র দেখে বিস্তারিত পরামর্শ সম্পূর্ণ ফ্রিতে দেওয়া হয়।'+
+    ((s.bkash||s.nagad)? '<br/>💳 পেমেন্ট: '+(s.bkash? 'বিকাশ '+esc(bn(s.bkash)):'')+((s.bkash&&s.nagad)?' · ':'')+(s.nagad? 'নগদ '+esc(bn(s.nagad)):'') : '')+
+    '</div></div>';
+  doPrint(html);
 }
 
 /* ---------- settings ---------- */
@@ -3810,6 +3850,7 @@ $('saveJobWaBtn').onclick=function(){ saveJob(true); };
 $('saveSet').onclick=saveSettings;
 $('saveMsg').onclick=saveSettings;
 $('printPosterBtn').onclick=printPoster;
+$('printOneBtn').onclick=printOnePoster;
 $('printPosterBtn2').onclick=printPoster;
 $('adminBtn').onclick=function(){
   if(!apiUrl()){ toast('আগে সেটিংসে Apps Script লিংক দিন'); return; }
