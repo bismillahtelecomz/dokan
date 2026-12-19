@@ -382,6 +382,7 @@ nav.tabs button.on .ico{transform:scale(1.14)}
       <img id="qrCv" alt="CV QR" />
       <div class="link" id="linkCv"></div>
       <button class="btn btn-amber" style="width:100%;margin-top:10px" id="adminBtn">💰 সিভি পেমেন্ট যাচাই করুন</button>
+      <button class="btn btn-out" style="width:100%;margin-top:8px" id="waInBtn">📥 WhatsApp থেকে আসা ফাইল</button>
     </div>
     <button class="btn btn-main" style="width:100%" id="printPosterBtn">🖨️ দোকানের পোস্টার প্রিন্ট করুন (A4)</button>
   </section>
@@ -4246,6 +4247,10 @@ $('saveMsg').onclick=saveSettings;
 $('printPosterBtn').onclick=printPoster;
 $('printOneBtn').onclick=printOnePoster;
 $('printPosterBtn2').onclick=printPoster;
+$('waInBtn').onclick=function(){
+  if(!apiUrl()){ toast('আগে সেটিংসে Apps Script লিংক দিন'); return; }
+  window.open(apiUrl()+'?wa='+encodeURIComponent(db.settings.adminPin||'2024'),'_blank');
+};
 $('adminBtn').onclick=function(){
   if(!apiUrl()){ toast('আগে সেটিংসে Apps Script লিংক দিন'); return; }
   window.open(apiUrl()+'?admin='+encodeURIComponent(db.settings.adminPin||'2024'),'_blank');
