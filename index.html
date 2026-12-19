@@ -121,6 +121,8 @@ label.fl{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:
   text-align:left;font-size:13.5px;font-weight:600;line-height:1.3;
 }
 .svc span{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-top:2px}
+.svc span.ptag{white-space:normal;word-break:break-word;line-height:1.35;font-size:11.5px}
+.svc span.ptag.long{color:var(--brand-dk);font-weight:700}
 .svc.on{border-color:var(--brand);background:var(--brand-lt)}
 .svc-cat{font-size:12px;font-weight:800;color:var(--brand);letter-spacing:.2px;margin:12px 0 6px;padding-left:2px}
 .svc-cat:first-child{margin-top:4px}
@@ -129,16 +131,24 @@ label.fl{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:
 .qty{display:flex;align-items:center;gap:6px}
 .qty button{width:28px;height:28px;border-radius:8px;background:#eef2f1;font-weight:700;font-size:16px}
 .qty b{min-width:16px;text-align:center;font-size:14px}
-.price-inp{width:74px;padding:6px 8px;border:1.5px solid var(--line);border-radius:9px;text-align:right;font-weight:700}
+.price-inp{width:82px;padding:6px 8px;border:1.5px solid var(--line);border-radius:9px;text-align:right;font-weight:700;font-family:inherit;font-size:14.5px}
+.price-inp:focus{outline:none;border-color:var(--brand);background:#fff}
 .total-bar{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:2px solid var(--line)}
 .total-bar b{font-size:21px;color:var(--brand-dk)}
 .qr-card{text-align:center;padding:16px}
 .qr-card img{width:190px;height:190px;display:block;margin:10px auto;border-radius:8px}
 .qr-card .cap{font-size:13px;color:var(--muted)}
 .qr-card .link{font-size:11px;color:#9aaba6;word-break:break-all;margin-top:6px}
-.rate-row{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line)}
-.rate-row .nm{flex:1;font-size:14.5px;font-weight:600;min-width:0}
-.rate-row .amt{font-weight:800;color:var(--brand-dk)}
+.rate-row{display:grid;grid-template-columns:1fr auto;grid-column-gap:8px;grid-row-gap:5px;align-items:center;
+  padding:8px 0;border-bottom:1px solid var(--line)}
+.rate-row .name-inp{grid-column:1;grid-row:1;width:100%;min-width:0;border:1.5px solid transparent;border-radius:9px;
+  background:transparent;padding:5px 7px;font-family:inherit;font-size:14.5px;font-weight:700;color:inherit;line-height:1.45}
+.rate-row .name-inp:hover{background:#f6f9f8;border-color:#e6ecea}
+.rate-row .name-inp:focus{outline:none;background:#fff;border-color:var(--brand)}
+.rate-row .price-inp{grid-column:1;grid-row:2;width:100%;min-width:0;text-align:left;font-size:13.5px;font-weight:700;
+  color:var(--brand-dk);padding:7px 9px;border-radius:9px;background:#fbfdfc}
+.rate-row .price-inp:focus{outline:none;background:#fff;border-color:var(--brand)}
+.rate-row .del{grid-column:2;grid-row:1/3;align-self:center;color:#cc4646;font-size:17px;padding:6px 4px;background:none}
 .empty{text-align:center;padding:42px 18px;color:var(--muted)}
 .empty .big{font-size:44px;margin-bottom:8px}
 .note{background:var(--amber-lt);border-radius:12px;padding:11px 13px;font-size:13px;color:#7a5406;line-height:1.6}
@@ -289,13 +299,14 @@ nav.tabs button.on .ico{transform:scale(1.14)}
   <section class="view" id="v-rates">
     <div class="card">
       <h3 style="font-size:16px;margin-bottom:2px">💰 আপনার রেট লিস্ট</h3>
-      <div class="help">এখানে থাকা রেট দিয়েই নতুন কাজের দাম নিজে নিজে বসে যাবে। ইচ্ছেমতো বদলান।</div>
+      <div class="help">নাম বা দামে চাপ দিলেই লেখা বদলানো যাবে — সাথে সাথে সেভ হয়ে যাবে।<br>
+      দামে শুধু সংখ্যা নয়, <b>বাংলায় পুরো বাক্যও</b> লেখা যাবে। যেমন: <b>১০০ থেকে ৫০০ আলোচনা সাপেক্ষে</b> · <b>দাগ-খতিয়ান ২০০, সীমানা ৩০০</b> · <b>শুধু খরচটা দিন</b></div>
       <div id="rateList" style="margin-top:8px"></div>
-      <div class="row2" style="margin-top:12px;gap:8px">
-        <input class="inp" id="newRateName" placeholder="নতুন সেবার নাম" />
-        <input class="inp" id="newRatePrice" type="number" inputmode="numeric" placeholder="৳" style="max-width:92px" />
-      </div>
+      <div class="help" style="margin-top:14px;margin-bottom:4px">➕ নতুন সেবা যোগ করুন</div>
+      <input class="inp" id="newRateName" placeholder="সেবার নাম — যেমন: দাগ খতিয়ান যাচাই" style="width:100%" />
+      <input class="inp" id="newRatePrice" type="text" placeholder="দাম — যেমন: ১০০ থেকে ৫০০ আলোচনা সাপেক্ষে" style="width:100%;margin-top:7px" />
       <button class="btn btn-main" style="width:100%;margin-top:9px" id="addRateBtn">+ সেবা যোগ করুন</button>
+      <div class="help" style="margin-top:8px">💡 দামে লেখা প্রথম সংখ্যাটাই কাজের বিলে বসবে — যেমন "১০০ থেকে ৫০০" লিখলে কাজে ধরা হবে ১০০, পরে বিল বাড়িয়ে নিতে পারবেন।</div>
     </div>
   </section>
 
@@ -2909,6 +2920,16 @@ var MONTHS=['জানুয়ারি','ফেব্রুয়ারি','�
 
 function bn(x){ return String(x).replace(/[0-9]/g,function(d){return BN[+d];}); }
 function money(n){ return '৳'+bn(n); }
+/* বাংলা/ইংরেজি মিশ্র লেখা থেকে প্রথম সংখ্যাটা বের করা */
+function bnToEn(x){ return String(x==null?'':x).replace(/[০-৯]/g,function(d){ return String(BN.indexOf(d)); }); }
+function numOf(v){ var m=bnToEn(v).match(/[0-9]+(?:\.[0-9]+)?/); return m? +m[0] : 0; }
+/* তালিকায় দাম যেভাবে দেখাবে: শুধু সংখ্যা হলে ৳১০০, নইলে লেখাটাই */
+function priceShow(v){
+  var t=String(v==null?'':v).trim();
+  if(!t) return '';
+  if(/^[0-9০-৯]+$/.test(t)) return money(numOf(t));
+  return t;
+}
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 
@@ -3171,8 +3192,10 @@ function renderSvcGrid(){
     html+='<div class="svc-cat" style="background:'+CAT_COLORS[ci%4]+'">'+esc(cat)+'</div><div class="svc-grid">'+
       items.map(function(r){
         var on = draft.items.some(function(i){return i.name===r.name;});
-        var tag = (+r.price>0)? money(+r.price) : 'দাম বসান';
-        return '<button class="svc'+(on?' on':'')+'" data-svc="'+esc(r.name)+'" data-price="'+(+r.price||0)+'">'+esc(r.name)+'<span>'+tag+'</span></button>';
+        var pv = priceShow(r.price);
+        var tag = pv || 'দাম বসান';
+        var lng = tag.length>12? ' long':'';
+        return '<button class="svc'+(on?' on':'')+'" data-svc="'+esc(r.name)+'" data-price="'+numOf(r.price)+'">'+esc(r.name)+'<span class="ptag'+lng+'">'+esc(tag)+'</span></button>';
       }).join('')+
     '</div>';
   });
@@ -3185,7 +3208,7 @@ function renderLineItems(){
     return '<div class="line-item">'+
       '<div class="nm">'+esc(i.name)+'</div>'+
       '<div class="qty"><button data-q="-" data-i="'+idx+'">−</button><b>'+bn(i.qty)+'</b><button data-q="+" data-i="'+idx+'">+</button></div>'+
-      '<input class="price-inp" data-p="'+idx+'" type="number" inputmode="numeric" value="'+(+i.price||0)+'" />'+
+      '<input class="price-inp" data-p="'+idx+'" type="text" inputmode="decimal" placeholder="৳" value="'+((i.price===0||i.price==null)?'':i.price)+'" />'+
       '<button data-x="'+idx+'" style="color:#cc4646;font-size:17px;padding:0 4px">✕</button>'+
     '</div>';
   }).join('');
@@ -3340,9 +3363,9 @@ function renderRates(){
     if(!rows.length) return;
     html+='<div class="svc-cat" style="background:'+CAT_COLORS[ci%4]+'">'+esc(cat)+'</div>'+rows.map(function(o){
       return '<div class="rate-row">'+
-        '<div class="nm">'+esc(o.r.name)+'</div>'+
-        '<input class="price-inp" data-r="'+o.i+'" type="number" inputmode="numeric" value="'+(+o.r.price||0)+'" />'+
-        '<button data-rx="'+o.i+'" style="color:#cc4646;font-size:16px">✕</button>'+
+        '<input class="name-inp" data-rn="'+o.i+'" type="text" value="'+esc(o.r.name)+'" placeholder="সেবার নাম" autocomplete="off" />'+
+        '<input class="price-inp" data-r="'+o.i+'" type="text" value="'+esc(o.r.price===0||o.r.price==null?'':o.r.price)+'" placeholder="দাম — যেমন: ১০০ থেকে ৫০০ আলোচনা সাপেক্ষে" autocomplete="off" />'+
+        '<button class="del" data-rx="'+o.i+'">✕</button>'+
       '</div>';
     }).join('');
   });
@@ -3835,12 +3858,15 @@ document.addEventListener('click', function(e){
 document.addEventListener('input', function(e){
   var t=e.target;
   if(t.hasAttribute && t.hasAttribute('data-p')){
-    var i=+t.getAttribute('data-p'); if(draft.items[i]){ draft.items[i].price=+t.value||0; }
+    var i=+t.getAttribute('data-p'); if(draft.items[i]){ draft.items[i].price=numOf(t.value); }
     var tot=draft.items.reduce(function(s,x){return s+(+x.price||0)*(+x.qty||1);},0);
     $('jTotal').textContent=money(tot);
   }
+  if(t.hasAttribute && t.hasAttribute('data-rn')){
+    var ni=+t.getAttribute('data-rn'); if(db.rates[ni]){ db.rates[ni].name=t.value; save(); }
+  }
   if(t.hasAttribute && t.hasAttribute('data-r')){
-    var ri=+t.getAttribute('data-r'); if(db.rates[ri]){ db.rates[ri].price=+t.value||0; save(); }
+    var ri=+t.getAttribute('data-r'); if(db.rates[ri]){ db.rates[ri].price=t.value; save(); }
   }
   if(t.id==='search') renderJobs();
 });
@@ -3969,7 +3995,7 @@ $('clearBtn').onclick=function(){
   if(confirm('সব কাজ মুছে যাবে। নিশ্চিত?')){ db.jobs=[]; save(); renderAll(); toast('মুছে ফেলা হয়েছে'); }
 };
 $('addRateBtn').onclick=function(){
-  var n=($('newRateName').value||'').trim(); var p=+$('newRatePrice').value||0;
+  var n=($('newRateName').value||'').trim(); var p=($('newRatePrice').value||'').trim();
   if(!n){ toast('সেবার নাম লিখুন'); return; }
   db.rates.push({id:'r'+now(),name:n,price:p}); save();
   $('newRateName').value=''; $('newRatePrice').value='';
