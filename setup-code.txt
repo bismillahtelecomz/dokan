@@ -9,6 +9,7 @@
  *    ৩. দোকানের সব সেবার তালিকা পেজ
  *    ৪. WhatsApp-এ পাঠানো ফাইল/ডকুমেন্ট স্বয়ংক্রিয়ভাবে Drive-এ জমা
  *       (শুধু ফাইল আসে — সাধারণ চ্যাট, ভয়েস মেসেজ আসে না)
+ *    ৫. Facebook পেজ / Instagram-এ পাঠানো ছবি-ফাইলও একইভাবে Drive-এ জমা
  *
  *  সেটআপ (৫ মিনিট):
  *    ১. script.google.com → New project
@@ -27,6 +28,7 @@ const SHOP_NAME     = 'বিসমিল্লাহ টেলিকম';
 const SHOP_ADDRESS  = 'গাংনী বাজার (জনি মার্কেট), মোল্লাহাট, বাগেরহাট';
 const SHOP_OWNER    = 'প্রোঃ জিয়ারুল ইসলাম (বাবু)';   // ← স্বত্বাধিকারী
 const SHOP_WHATSAPP = '8801835972522';           // ← দোকানের WhatsApp (দেশের কোডসহ)
+const SHOP_WA_API   = '8801845456688';           // ← WhatsApp API-র নম্বর (এখানে ফাইল পাঠালে সাইটে আসবে)
 const PAY_BKASH     = '01845456688';           // ← বিকাশ পারসোনাল
 const PAY_NAGAD     = '01845456688';           // ← নগদ পারসোনাল
 const MAX_MB        = 15;                        // ← এক ফাইলের সর্বোচ্চ সাইজ
@@ -88,6 +90,10 @@ function doPost(e) {
     const hook = JSON.parse(rawBody || '{}');
     if (hook.object === 'whatsapp_business_account') {
       waHandle_(hook, rawBody);
+      return ContentService.createTextOutput('ok');
+    }
+    if (hook.object === 'page' || hook.object === 'instagram') {
+      fbHandle_(hook, rawBody);
       return ContentService.createTextOutput('ok');
     }
   } catch (hookErr) { /* WhatsApp না হলে নিচের কাজ চলবে */ }
@@ -601,7 +607,7 @@ function waHandle_(hook, rawBody) {
   if (!msgs.length) return;
 
   const log = getSheet_('হোয়াটসঅ্যাপ', ['সময়', 'নম্বর', 'নাম', 'ধরন', 'ফাইল', 'লিংক']);
-  const qSh = getSheet_('জিজ্ঞাসা', ['সময়', 'নম্বর', 'নাম', 'কী লিখেছেন']);
+  const qSh = getSheet_('জিজ্ঞাসা', ['সময়', 'উৎস', 'আইডি', 'নাম', 'কী লিখেছেন']);
   const folder = waFolder_();
 
   msgs.forEach(function (m) {
@@ -629,7 +635,7 @@ function waHandle_(hook, rawBody) {
     if (type === 'text') {
       const body = String((m.text && m.text.body) || '').trim();
       if (body && waIsShopQuery_(body)) {
-        qSh.appendRow([new Date(), from, who, body.slice(0, 900)]);
+        qSh.appendRow([new Date(), 'whatsapp', from, who, body.slice(0, 900)]);
       }
       return;
     }
@@ -644,7 +650,90 @@ function waFolder_() {
   return it.hasNext() ? it.next() : DriveApp.createFolder(name);
 }
 
-/* দোকানের জন্য WhatsApp পাতা (?wa=পিন) */
+/* ======================================================================
+   Facebook পেজ / Instagram — মেসেঞ্জারে পাঠানো ফাইলও Drive-এ জমা
+   ----------------------------------------------------------------------
+   নিয়ম হুবহু WhatsApp-এর মতোই:
+     • ছবি / ফাইল / ভিডিও → Drive-এ সেভ + শিটে লেখা
+     • শুধু লেখা → সেবার কথা থাকলে "জিজ্ঞাসা" শিটে, নাহলে কিছুই নয়
+     • অডিও / ভয়েস / স্টিকার → সম্পূর্ণ বাদ
+   Script Properties-এ বসান:
+     FB_TOKEN = পেজের Page Access Token (pages_messaging অনুমতিসহ)
+   Webhook URL = এই স্ক্রিপ্টের /exec (verify token = WA_VERIFY-ই চলবে)
+   Subscribe করুন: messages, messaging_postbacks
+   ====================================================================== */
+const FB_DOC_TYPES = ['image', 'file', 'video', 'document', 'photo'];
+
+function fbFolder_() {
+  const name = 'ফেসবুক থেকে আসা ফাইল';
+  const it = DriveApp.getFoldersByName(name);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(name);
+}
+
+function fbName_(psid) {
+  const token = waProp_('FB_TOKEN');
+  if (!token || !psid) return '';
+  try {
+    const r = UrlFetchApp.fetch('https://graph.facebook.com/v21.0/' + encodeURIComponent(psid) +
+          '?fields=name&access_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return '';
+    const j = JSON.parse(r.getContentText());
+    return String(j.name || '');
+  } catch (e) { return ''; }
+}
+
+function fbHandle_(hook, rawBody) {
+  const source = (hook.object === 'instagram') ? 'instagram' : 'facebook';
+  const sheetName = source === 'instagram' ? 'ইনস্টাগ্রাম' : 'ফেসবুক';
+  const log = getSheet_(sheetName, ['সময়', 'আইডি', 'নাম', 'ধরন', 'ফাইল', 'লিংক']);
+  const qSh = getSheet_('জিজ্ঞাসা', ['সময়', 'উৎস', 'আইডি', 'নাম', 'কী লিখেছেন']);
+  const folder = fbFolder_();
+  let nameCache = {};
+
+  (hook.entry || []).forEach(function (en) {
+    (en.messaging || []).forEach(function (ev) {
+      const msg = ev.message;
+      if (!msg || msg.is_echo) return;
+      const psid = String((ev.sender && ev.sender.id) || '');
+      if (!psid) return;
+      if (!(psid in nameCache)) nameCache[psid] = fbName_(psid);
+      const who = nameCache[psid] || '';
+
+      /* ১) ফাইল/ছবি → Drive-এ জমা */
+      const atts = (msg.attachments || []).filter(function (a) {
+        return FB_DOC_TYPES.indexOf(String(a.type || '').toLowerCase()) >= 0;
+      });
+      let saved = 0;
+      atts.forEach(function (a, i) {
+        try {
+          const url = a.payload && a.payload.url;
+          if (!url) return;
+          const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+          if (res.getResponseCode() !== 200) return;
+          const blob = res.getBlob();
+          const mime = blob.getContentType() || '';
+          const ext  = waExt_(mime, '');
+          const stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd_HH-mm-ss');
+          const fname = stamp + '_' + source + '_' + psid.replace(/[^0-9]/g, '') + '_' +
+                        (who ? cleanName_(who) + '_' : '') + (i + 1) + ext;
+          const file = folder.createFile(blob.setName(fname));
+          log.appendRow([new Date(), psid, who, String(a.type || ''), fname, file.getUrl()]);
+          saved++;
+        } catch (err) { /* একটা ব্যর্থ হলে বাকিগুলো চলবে */ }
+      });
+      if (saved) return;
+
+      /* ২) শুধু লেখা → সেবার কথা থাকলে জিজ্ঞাসায় */
+      const txt = String(msg.text || '').trim();
+      if (txt && waIsShopQuery_(txt)) {
+        qSh.appendRow([new Date(), source, psid, who, txt.slice(0, 900)]);
+      }
+      /* ৩) অডিও / স্টিকার / শুধু সালাম → কিছুই সেভ হয় না */
+    });
+  });
+}
+
+/* দোকানের জন্য ইনবক্স পাতা (?wa=পিন) — WhatsApp + Facebook + Instagram */
 function waPage_() {
   function rowsOf(sheetName) {
     const ss = getSS_();
@@ -652,33 +741,48 @@ function waPage_() {
     if (!sh) return [];
     const vals = sh.getDataRange().getValues();
     vals.shift();
-    return vals.reverse().slice(0, 40);
+    return vals.filter(function (r) { return r && r[0]; }).reverse().slice(0, 40);
   }
-  const docs = rowsOf('হোয়াটসঅ্যাপ');
+  const wa = rowsOf('হোয়াটসঅ্যাপ');
+  const fb = rowsOf('ফেসবুক');
+  const ig = rowsOf('ইনস্টাগ্রাম');
   const asks = rowsOf('জিজ্ঞাসা');
-  function esc(s) { return esc_(s); }
-  let h = '<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8">' +
-    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>WhatsApp থেকে আসা</title>' +
+
+  function fileRows(rows, label) {
+    if (!rows.length) return '<div class="empty">এখনো কিছু আসেনি</div>';
+    return rows.map(function (r) {
+      return '<div class="row"><span class="tag">' + esc_(r[3]) + '</span> <b>' + esc_(r[2] || r[1]) + '</b>' +
+        '<div class="m">' + label + ' · ' + esc_(r[1]) + ' · ' + esc_(dateText_(r[0])) + '</div>' +
+        '<a href="' + esc_(r[5]) + '" target="_blank">ফাইল খুলুন ↗</a></div>';
+    }).join('');
+  }
+  function askRows(rows) {
+    if (!rows.length) return '<div class="empty">এখনো কোনো জিজ্ঞাসা আসেনি</div>';
+    return rows.map(function (r) {
+      return '<div class="row"><span class="tag">' + esc_(r[1]) + '</span> <b>' + esc_(r[3] || r[2]) + '</b>' +
+        '<div class="m">' + esc_(r[2]) + ' · ' + esc_(dateText_(r[0])) + '</div><div>' + esc_(r[4]) + '</div></div>';
+    }).join('');
+  }
+
+  const h = '<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>সাইটে আসা ফাইল</title>' +
     '<style>body{margin:0;background:#f2f5f4;font-family:"Hind Siliguri",system-ui,sans-serif;color:#0d2420;padding:12px}' +
     '.card{background:#fff;border-radius:14px;padding:13px;margin-bottom:12px;box-shadow:0 2px 10px rgba(9,42,38,.07)}' +
     'h1{font-size:18px;margin:0 0 6px}h2{font-size:15px;margin:0 0 8px;color:#0e6b63}' +
     '.row{border-bottom:1px solid #e6ecea;padding:8px 0;font-size:13.5px;line-height:1.6}' +
     '.m{color:#6a7d78;font-size:12px}.tag{background:#e3f1ef;color:#065f46;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700}' +
-    'a{color:#0e6b63;font-weight:700;text-decoration:none}.empty{color:#6a7d78;text-align:center;padding:16px}</style></head><body>' +
-    '<div class="card"><h1>📥 WhatsApp থেকে আসা ফাইল</h1><div class="m">শুধু ছবি/ডকুমেন্ট/ভিডিও এখানে জমা হয় · Drive-এ সেভ থাকে</div></div>' +
-    '<div class="card"><h2>📎 ফাইল (' + docs.length + ')</h2>';
-  h += docs.length ? docs.map(function (r) {
-    return '<div class="row"><span class="tag">' + esc(r[3]) + '</span> <b>' + esc(r[2] || r[1]) + '</b>' +
-      '<div class="m">' + esc(r[1]) + ' · ' + esc(dateText_(r[0])) + '</div>' +
-      '<a href="' + esc(r[5]) + '" target="_blank">ফাইল খুলুন ↗</a></div>';
-  }).join('') : '<div class="empty">এখনো কোনো ফাইল আসেনি</div>';
-  h += '</div><div class="card"><h2>❓ সেবা সম্পর্কে জিজ্ঞাসা (' + asks.length + ')</h2>';
-  h += asks.length ? asks.map(function (r) {
-    return '<div class="row"><b>' + esc(r[2] || r[1]) + '</b><div class="m">' + esc(r[1]) + ' · ' + esc(dateText_(r[0])) + '</div>' +
-      '<div>' + esc(r[3]) + '</div></div>';
-  }).join('') : '<div class="empty">এখনো কোনো জিজ্ঞাসা আসেনি</div>';
-  h += '</div><div class="card m">🔒 লেখা/ভয়েস মেসেজ কিছুই সেভ হয় না — শুধু ফাইল আর দোকান-সংক্রান্ত জিজ্ঞাসা।</div></body></html>';
-  return HtmlService.createHtmlOutput(h).setTitle('WhatsApp থেকে আসা')
+    'a{color:#0e6b63;font-weight:700;text-decoration:none}.empty{color:#6a7d78;text-align:center;padding:16px}' +
+    '.btn{display:block;text-align:center;background:#eef2f1;border-radius:11px;padding:11px;font-weight:800;margin-top:10px;text-decoration:none;color:#0d2420}</style></head><body>' +
+    '<div class="card"><h1>📥 WhatsApp · Facebook · Instagram</h1>' +
+    '<div class="m">শুধু ছবি/ফাইল/ভিডিও এখানে জমা হয়<br>WhatsApp (ফাইল): <b>' + esc_(SHOP_WA_API) + '</b> · ব্যক্তিগত: <b>' + esc_(SHOP_WHATSAPP) + '</b></div>' +
+    '<a class="btn" href="' + esc_(ScriptApp.getService().getUrl()) + '?admin=' + esc_(ADMIN_PIN) + '">💰 সিভি পেমেন্ট যাচাই</a></div>' +
+    '<div class="card"><h2>💬 WhatsApp (' + wa.length + ')</h2>' + fileRows(wa, 'হোয়াটসঅ্যাপ') + '</div>' +
+    '<div class="card"><h2>📘 Facebook পেজ (' + fb.length + ')</h2>' + fileRows(fb, 'ফেসবুক') + '</div>' +
+    '<div class="card"><h2>📸 Instagram (' + ig.length + ')</h2>' + fileRows(ig, 'ইনস্টাগ্রাম') + '</div>' +
+    '<div class="card"><h2>❓ সেবা সম্পর্কে জিজ্ঞাসা (' + asks.length + ')</h2>' + askRows(asks) + '</div>' +
+    '<div class="card m">🔒 সাধারণ লেখা বা ভয়েস মেসেজ কিছুই সেভ হয় না — শুধু ফাইল আর দোকান-সংক্রান্ত জিজ্ঞাসা।</div>' +
+    '</body></html>';
+  return HtmlService.createHtmlOutput(h).setTitle('সাইটে আসা ফাইল')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
