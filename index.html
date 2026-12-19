@@ -149,6 +149,24 @@ label.fl{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:
   color:var(--brand-dk);padding:7px 9px;border-radius:9px;background:#fbfdfc}
 .rate-row .price-inp:focus{outline:none;background:#fff;border-color:var(--brand)}
 .rate-row .del{grid-column:2;grid-row:1/3;align-self:center;color:#cc4646;font-size:17px;padding:6px 4px;background:none}
+/* ---------- খাতা (কাস্টমার + আর্কাইভ) ---------- */
+.seg{display:flex;gap:6px;background:#eef2f1;border-radius:12px;padding:4px}
+.seg-b{flex:1;border:0;background:transparent;border-radius:9px;padding:9px 4px;font-family:inherit;font-weight:800;font-size:13px;color:#4b635d;cursor:pointer;line-height:1.3}
+.seg-b.on{background:#fff;color:var(--brand-dk);box-shadow:0 1px 4px rgba(9,42,38,.13)}
+.kh-card{background:var(--card);border-radius:14px;padding:12px;box-shadow:var(--shadow);margin-bottom:10px}
+.kh-head{display:flex;align-items:center;gap:8px}
+.kh-name{font-weight:800;font-size:15px;flex:1;min-width:0;word-break:break-word}
+.serial{font-size:11.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,#0e6b63,#1d4f8c);
+  border-radius:999px;padding:4px 10px;white-space:nowrap;letter-spacing:.3px}
+.kh-meta{font-size:12.5px;color:var(--muted);margin-top:4px;word-break:break-word;line-height:1.55}
+.kh-acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.kh-acts button{flex:1 1 30%;min-width:62px;border:0;border-radius:9px;padding:9px 5px;font-family:inherit;
+  font-size:12.5px;font-weight:800;background:#eef2f1;color:#23443e;cursor:pointer}
+.kh-acts .p{background:linear-gradient(135deg,#0e6b63,#1d4f8c);color:#fff}
+.kh-acts .w{background:#e8f5ec;color:#0b6b3a}
+.kh-acts .d{background:var(--red-lt);color:var(--red)}
+.kh-files{font-size:12px;color:#0b6b3a;background:#f2faf5;border-radius:9px;padding:8px 10px;margin-top:8px;line-height:1.6;word-break:break-word}
+.kh-empty{text-align:center;color:var(--muted);padding:26px 12px;font-size:13.5px;line-height:1.7}
 .empty{text-align:center;padding:42px 18px;color:var(--muted)}
 .empty .big{font-size:44px;margin-bottom:8px}
 .note{background:var(--amber-lt);border-radius:12px;padding:11px 13px;font-size:13px;color:#7a5406;line-height:1.6}
@@ -293,6 +311,23 @@ nav.tabs button.on .ico{transform:scale(1.14)}
       <div class="help">মোবাইলে তোলা যেকোনো কাগজের ছবি পুরো A4 পাতায় ছাপানোর জন্য।</div>
       <button class="btn btn-out" style="width:100%;margin-top:10px" data-tool="doc">খুলুন</button>
     </div>
+  </section>
+
+  <!-- খাতা: কাস্টমার ও ডেলিভারি আর্কাইভ -->
+  <section class="view" id="v-khata">
+    <div class="card" style="padding:12px">
+      <div class="seg" id="khataSeg">
+        <button class="seg-b on" data-khata="cust">👥 কাস্টমার</button>
+        <button class="seg-b" data-khata="arch">📦 ডেলিভারি ফাইল</button>
+      </div>
+      <input class="inp" id="khataSearch" style="width:100%;margin-top:10px"
+             placeholder="নাম · মোবাইল · ইমেল · সিরিয়াল নম্বর দিয়ে খুঁজুন" />
+      <div class="help" id="khataHint" style="margin-top:7px">
+        কাস্টমারের নাম, মোবাইল, ঠিকানা, ইমেল এক জায়গায় সেভ থাকবে। কাজ ডেলিভারি দিলে সেটা <b>সিরিয়াল নম্বর</b>সহ আর্কাইভে জমা হবে।
+      </div>
+    </div>
+    <div id="khataList"></div>
+    <div class="card" id="khataAddCard" style="padding:12px"></div>
   </section>
 
   <!-- রেট -->
@@ -443,6 +478,7 @@ nav.tabs button.on .ico{transform:scale(1.14)}
 
 <nav class="tabs" id="tabs">
   <button class="on" data-v="jobs"><span class="ico">🧾</span>কাজ</button>
+  <button data-v="khata"><span class="ico">👥</span>খাতা</button>
   <button data-v="photo"><span class="ico">🖼️</span>ছবি</button>
   <button data-v="rates"><span class="ico">💰</span>রেট</button>
   <button data-v="qr"><span class="ico">📲</span>QR</button>
@@ -606,6 +642,60 @@ nav.tabs button.on .ico{transform:scale(1.14)}
 <div class="sheet" id="sheetJobView">
   <div class="sheet-bg" data-close="1"></div>
   <div class="sheet-body" id="jobViewBody"></div>
+</div>
+
+<!-- কাস্টমার সেভ শিট -->
+<div class="sheet" id="sheetCust">
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet-body">
+    <h3 id="custSheetTitle">👥 নতুন কাস্টমার</h3>
+    <label class="fl">কাস্টমারের নাম</label>
+    <input class="inp" id="custName" placeholder="পুরো নাম" autocomplete="off" />
+    <div class="row2" style="margin-top:9px">
+      <div><label class="fl">মোবাইল</label><input class="inp" id="custPhone" inputmode="numeric" placeholder="01XXXXXXXXX" /></div>
+      <div><label class="fl">ইমেল</label><input class="inp" id="custEmail" inputmode="email" placeholder="email@example.com" autocomplete="off" /></div>
+    </div>
+    <label class="fl">ঠিকানা</label>
+    <textarea class="inp" id="custAddr" rows="2" placeholder="গ্রাম / বাজার / উপজেলা / জেলা"></textarea>
+    <label class="fl">নোট (ঐচ্ছিক)</label>
+    <input class="inp" id="custNote" placeholder="যেমন: নিয়মিত কাস্টমার" />
+    <button class="btn btn-main" style="width:100%;margin-top:14px" id="custSaveBtn">সংরক্ষণ করুন</button>
+    <button class="btn btn-ghost" style="width:100%;margin-top:9px" data-close="1">বাতিল</button>
+  </div>
+</div>
+
+<!-- কাস্টমারের সব কাজ / ফাইল -->
+<div class="sheet" id="sheetCustView">
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet-body" id="custViewBody"></div>
+</div>
+
+<!-- আর্কাইভ এন্ট্রি সম্পাদনা -->
+<div class="sheet" id="sheetArch">
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet-body">
+    <h3 id="archSheetTitle">📦 ডেলিভারি ফাইল</h3>
+    <div class="note green" id="archSerialNote" style="margin-bottom:10px"></div>
+    <label class="fl">কাস্টমারের নাম</label>
+    <input class="inp" id="archName" placeholder="নাম" />
+    <div class="row2" style="margin-top:9px">
+      <div><label class="fl">মোবাইল</label><input class="inp" id="archPhone" inputmode="numeric" placeholder="01XXXXXXXXX" /></div>
+      <div><label class="fl">ইমেল</label><input class="inp" id="archEmail" inputmode="email" placeholder="email@example.com" /></div>
+    </div>
+    <label class="fl">ঠিকানা</label>
+    <input class="inp" id="archAddr" placeholder="ঐচ্ছিক" />
+    <label class="fl">ফাইলের নাম (প্রতি লাইনে একটা)</label>
+    <textarea class="inp" id="archFiles" rows="3" placeholder="যেমন: দাগ_খতিয়ান.pdf"></textarea>
+    <input type="file" id="archFilePick" multiple style="display:none" />
+    <button class="btn btn-out" style="width:100%;margin-top:9px" id="archFileBtn">📎 ফাইল বেছে নিন (নাম যোগ হবে)</button>
+    <label class="fl">Drive / WhatsApp লিংক (ঐচ্ছিক)</label>
+    <input class="inp" id="archLink" placeholder="https://drive.google.com/..." />
+    <label class="fl">নোট</label>
+    <input class="inp" id="archNote" placeholder="ঐচ্ছিক" />
+    <button class="btn btn-main" style="width:100%;margin-top:14px" id="archSaveBtn">সংরক্ষণ করুন</button>
+    <button class="btn btn-red btn-sm" style="width:100%;margin-top:9px" id="archDelBtn">🗑️ এন্ট্রি মুছে ফেলুন</button>
+    <button class="btn btn-ghost" style="width:100%;margin-top:9px" data-close="1">বাতিল</button>
+  </div>
 </div>
 
 <div id="printArea"></div>
@@ -2951,10 +3041,12 @@ var INTAKE_TPL='আসসালামু আলাইকুম। আমি "{sh
 function defaults(){
   return {
     settings:{ shopName:'বিসমিল্লাহ টেলিকম', owner:'প্রোঃ জিয়ারুল ইসলাম (বাবু)', address:'গাংনী বাজার (জনি মার্কেট), মোল্লাহাট, বাগেরহাট', phone:'8801835972522', drive:'https://script.google.com/macros/s/AKfycbxo1QMdrpIZCfhh_LzcKbYg_-IBS1R5-A7pl0kvG16XisjIdqm1LOSlu9Squxu4P1ff/exec', bkash:'01845456688', nagad:'01845456688', adminPin:'2024', logo:LOGO_DEFAULT, logoRaw:LOGO_DEFAULT, logoAdj:{zoom:1,x:0,y:0}, autoNotify:true,
-               tokenSeq:1, readyMsg:READY_TPL, intakeMsg:INTAKE_TPL, confirmMsg:CONFIRM_TPL },
+               tokenSeq:1, serialSeq:1, readyMsg:READY_TPL, intakeMsg:INTAKE_TPL, confirmMsg:CONFIRM_TPL },
     rates: DEFAULT_RATES.map(function(r){return {id:r.id,cat:r.cat,name:r.name,price:r.price};}),
-    cv:2,
-    jobs: []
+    cv:3,
+    jobs: [],
+    customers: [],
+    archive: []
   };
 }
 var db;
@@ -2983,6 +3075,20 @@ function load(){
   if(!db.settings.drive || (db.settings.drive+'').trim()==='') db.settings.drive='https://script.google.com/macros/s/AKfycbxo1QMdrpIZCfhh_LzcKbYg_-IBS1R5-A7pl0kvG16XisjIdqm1LOSlu9Squxu4P1ff/exec';
   if(!db.settings.tokenSeq) db.settings.tokenSeq=1;
   if(db.settings.autoNotify==null) db.settings.autoNotify=true;
+  /* খাতা / আর্কাইভ (নতুন) */
+  if(!db.customers || !db.customers.length){ db.customers = db.customers || []; seedCustomers_(); }
+  if(!db.archive) db.archive=[];
+  if(!db.settings.serialSeq) db.settings.serialSeq=(db.archive.length? (Math.max.apply(null, db.archive.map(function(a){return +a.serial||0;}))+1) : 1);
+  /* পুরনো ডেলিভারি করা কাজগুলোও একবার আর্কাইভে তুলে আনি */
+  try{
+    var addedArch=0;
+    (db.jobs||[]).slice().sort(function(a,b){return ((a.deliveredAt||a.createdAt||0)-(b.deliveredAt||b.createdAt||0));}).forEach(function(j){
+      if(j.status!=='delivered') return;
+      if(db.archive.some(function(a){return a.jobId===j.id;})) return;
+      archiveJob(j); addedArch++;
+    });
+    if(addedArch) save();
+  }catch(e){}
 }
 var storageOK=true;
 function save(){
@@ -3050,12 +3156,13 @@ function copyText(txt){
 /* ---------- views ---------- */
 var currentFilter='all';
 function showView(v){
-  ['jobs','photo','rates','qr','set'].forEach(function(k){ $('v-'+k).classList.toggle('on', k===v); });
+  ['jobs','khata','photo','rates','qr','set'].forEach(function(k){ $('v-'+k).classList.toggle('on', k===v); });
   Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){
     b.classList.toggle('on', b.getAttribute('data-v')===v);
   });
   if(v==='qr') renderQR();
   if(v==='rates') renderRates();
+  if(v==='khata') renderKhata();
   if(v==='set') renderSettings();
   window.scrollTo(0,0);
 }
@@ -3143,7 +3250,7 @@ function advance(id){
   if(!nx) return;
   j.status=nx;
   if(nx==='ready') j.readyAt=now();
-  if(nx==='delivered'){ j.deliveredAt=now(); j.paid=true; }
+  if(nx==='delivered'){ j.deliveredAt=now(); j.paid=true; archiveJob(j); }
   save(); syncJob(j); renderJobs();
   if(nx==='ready'){
     var msg=fillTpl(db.settings.readyMsg,j);
@@ -3234,6 +3341,7 @@ function saveJob(andWa){
       status:'received', createdAt:now(), paid:false };
     db.jobs.unshift(job);
   }
+  touchCustomer(job.name, job.phone);
   var saved=save(); syncJob(job);
   if(!apiUrl()) onceToast('অনলাইনে দেখাতে সেটিংসে Apps Script লিংকটা বসান');
   $('sheetJob').classList.remove('on');
@@ -3786,8 +3894,267 @@ function importData(file){
   fr.readAsText(file);
 }
 
+
+/* ================= খাতা: কাস্টমার + ডেলিভারি আর্কাইভ ================= */
+var khataTab='cust';
+function textOf(x){ return String(x==null?'':x).toLowerCase().trim(); }
+function phoneKey(p){ return bnToEn(p||'').replace(/[^0-9]/g,'').replace(/^88/,''); }
+function serialShow(n){ return 'DM-'+bn(('000'+(+n||0)).slice(-3)); }
+
+function findCust(name, phone){
+  var k=phoneKey(phone);
+  if(k){ var c=db.customers.filter(function(x){return phoneKey(x.phone)===k;})[0]; if(c) return c; }
+  var n=textOf(name);
+  if(n){ var c2=db.customers.filter(function(x){return textOf(x.name)===n;})[0]; if(c2) return c2; }
+  return null;
+}
+/* কাজ সেভ করলেই কাস্টমার নিজে নিজে খাতায় ওঠে */
+function touchCustomer(name, phone){
+  if(!name && !phone) return null;
+  var c=findCust(name, phone);
+  if(!c){
+    c={ id:'c'+now()+Math.floor(Math.random()*900), name:(name||'কাস্টমার'),
+        phone:(phone||''), email:'', address:'', note:'', createdAt:now() };
+    db.customers.unshift(c);
+  } else if(!c.phone && phone){ c.phone=phone; }
+  return c;
+}
+/* একবারের জন্য: আগের কাজগুলো থেকে খাতা তৈরি */
+function seedCustomers_(){
+  if(!db.customers) db.customers=[];
+  var seen={};
+  (db.jobs||[]).forEach(function(j){
+    var k=phoneKey(j.phone)||textOf(j.name);
+    if(!k || seen[k]) return;
+    seen[k]=1;
+    if(findCust(j.name,j.phone)) return;
+    db.customers.push({ id:'c'+now()+Math.floor(Math.random()*9000), name:(j.name||'কাস্টমার'),
+      phone:(j.phone||''), email:'', address:'', note:'', createdAt:j.createdAt||now() });
+  });
+}
+function custJobs(c){
+  var k=phoneKey(c.phone), n=textOf(c.name);
+  return (db.jobs||[]).filter(function(j){
+    if(k && phoneKey(j.phone)===k) return true;
+    if(n && textOf(j.name)===n) return true;
+    return false;
+  });
+}
+function custArch(c){
+  var k=phoneKey(c.phone), n=textOf(c.name);
+  return (db.archive||[]).filter(function(a){
+    if(k && phoneKey(a.phone)===k) return true;
+    if(n && textOf(a.name)===n) return true;
+    return false;
+  });
+}
+/* ডেলিভারি দিলে আর্কাইভে সিরিয়াল নম্বরসহ জমা */
+function archiveJob(j){
+  if(!j) return null;
+  var ex=(db.archive||[]).filter(function(a){return a.jobId===j.id;})[0];
+  var c=findCust(j.name, j.phone)||{};
+  if(ex){
+    ex.total=jobTotal(j);
+    ex.items=j.items.map(function(i){return {name:i.name,qty:i.qty,price:i.price};});
+    ex.paid=!!j.paid;
+    return ex;
+  }
+  if(!db.settings.serialSeq) db.settings.serialSeq=1;
+  var a={ id:'a'+now()+Math.floor(Math.random()*900), serial:db.settings.serialSeq++,
+    jobId:j.id, token:j.token, name:(j.name||'কাস্টমার'), phone:(j.phone||''),
+    email:(c.email||''), address:(c.address||''),
+    items:j.items.map(function(i){return {name:i.name,qty:i.qty,price:i.price};}),
+    total:jobTotal(j), paid:!!j.paid, files:[], link:'', note:(j.note||''),
+    createdAt:now() };
+  db.archive.unshift(a);
+  return a;
+}
+
+/* ---------- খাতার তালিকা ---------- */
+function renderKhata(){
+  var box=$('khataList'); if(!box) return;
+  Array.prototype.forEach.call(document.querySelectorAll('#khataSeg .seg-b'),function(b){
+    b.classList.toggle('on', b.getAttribute('data-khata')===khataTab);
+  });
+  var qraw=bnToEn(($('khataSearch')&&$('khataSearch').value)||'').toLowerCase().trim();
+  var qd=qraw.replace(/[^0-9]/g,'');
+  var hint=$('khataHint'), add=$('khataAddCard');
+
+  if(khataTab==='cust'){
+    if(hint) hint.innerHTML='কাস্টমারের নাম, মোবাইল, ঠিকানা, ইমেল এক জায়গায় সেভ থাকবে। নতুন কাজ খুললেই কাস্টমার নিজে নিজে খাতায় ওঠে।';
+    if(add) add.innerHTML='<button class="btn btn-main" style="width:100%" data-cust="new">➕ নতুন কাস্টমার যোগ করুন</button>';
+    var list=db.customers.slice().sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
+    if(qraw) list=list.filter(function(c){
+      var hay=(textOf(c.name)+' '+textOf(c.phone)+' '+textOf(c.email)+' '+textOf(c.address)+' '+textOf(c.note));
+      return hay.indexOf(qraw)>=0 || (qd && phoneKey(c.phone).indexOf(qd)>=0);
+    });
+    if(!list.length){
+      box.innerHTML='<div class="kh-empty">👥<br>কোনো কাস্টমার পাওয়া যায়নি।<br>নিচের বোতাম দিয়ে যোগ করুন, নয়তো নতুন কাজ খুললেই নিজে নিজে যোগ হবে।</div>';
+      return;
+    }
+    box.innerHTML=list.map(function(c){
+      var js=custJobs(c), as=custArch(c);
+      var open=js.filter(function(j){return j.status!=='delivered';}).length;
+      return '<div class="kh-card">'+
+        '<div class="kh-head"><div class="kh-name">'+esc(c.name||'কাস্টমার')+'</div></div>'+
+        (c.phone? '<div class="kh-meta">📱 '+esc(c.phone)+'</div>':'')+
+        (c.email? '<div class="kh-meta">✉️ '+esc(c.email)+'</div>':'')+
+        (c.address? '<div class="kh-meta">🏠 '+esc(c.address)+'</div>':'')+
+        '<div class="kh-meta">🧾 কাজ '+bn(js.length)+(open? ' · চলমান '+bn(open):'')+' · 📦 আর্কাইভ '+bn(as.length)+'</div>'+
+        '<div class="kh-acts">'+
+          '<button class="p" data-cust="view" data-id="'+c.id+'">📂 সব দেখুন</button>'+
+          (phoneKey(c.phone)? '<button class="w" data-cust="wa" data-id="'+c.id+'">WhatsApp</button>':'')+
+          '<button data-cust="edit" data-id="'+c.id+'">✏️ এডিট</button>'+
+          '<button class="d" data-cust="del" data-id="'+c.id+'">🗑️ মুছুন</button>'+
+        '</div></div>';
+    }).join('');
+    return;
+  }
+
+  /* আর্কাইভ */
+  if(hint) hint.innerHTML='কাজ <b>ডেলিভারি</b> দিলেই এখানে <b>সিরিয়াল নম্বর</b>সহ জমা হয়। পরে সিরিয়াল, নাম, মোবাইল বা ইমেল দিয়ে খুঁজে বের করতে পারবেন।';
+  if(add) add.innerHTML='<button class="btn btn-out" style="width:100%" data-arch="new">➕ পুরনো ডেলিভারি হাতে যোগ করুন</button>';
+  var al=db.archive.slice().sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
+  if(qraw) al=al.filter(function(a){
+    var hay=[a.serial, bn(a.serial), 'dm-'+a.serial, 'dm'+a.serial, a.name, a.phone, a.email, a.address, a.note, a.token,
+             (a.files||[]).join(' '), (a.items||[]).map(function(i){return i.name;}).join(' ')].join(' ').toLowerCase();
+    var hayd=bnToEn(hay);
+    if(hay.indexOf(qraw)>=0 || hayd.indexOf(qraw)>=0) return true;
+    if(qd && +qd===+a.serial) return true;
+    return false;
+  });
+  if(!al.length){
+    box.innerHTML='<div class="kh-empty">📦<br>আর্কাইভ খালি।<br>কোনো কাজ <b>ডেলিভারি</b> দিলে এখানে সিরিয়াল নম্বরসহ জমা হবে।</div>';
+    return;
+  }
+  box.innerHTML=al.map(function(a){
+    var names=(a.items||[]).map(function(i){return i.name;}).join(', ');
+    return '<div class="kh-card">'+
+      '<div class="kh-head"><div class="kh-name">'+esc(a.name||'কাস্টমার')+'</div>'+
+        '<span class="serial">'+serialShow(a.serial)+'</span></div>'+
+      (a.phone? '<div class="kh-meta">📱 '+esc(a.phone)+(a.email? ' · ✉️ '+esc(a.email):'')+'</div>':'')+
+      (names? '<div class="kh-meta">🛠 '+esc(names)+'</div>':'')+
+      '<div class="kh-meta">💰 '+money(a.total||0)+' · 📅 '+dstr(a.createdAt)+' · টোকেন #'+esc(a.token||'—')+'</div>'+
+      ((a.files&&a.files.length)? '<div class="kh-files">📎 '+esc(a.files.join(' · '))+'</div>':'')+
+      '<div class="kh-acts">'+
+        '<button class="p" data-arch="edit" data-id="'+a.id+'">📂 বিস্তারিত</button>'+
+        (a.link? '<button class="w" data-arch="open" data-id="'+a.id+'">🔗 ফাইল খুলুন</button>':'')+
+        '<button class="d" data-arch="del" data-id="'+a.id+'">🗑️ মুছুন</button>'+
+      '</div></div>';
+  }).join('');
+}
+
+/* ---------- কাস্টমার এডিট শিট ---------- */
+var custEditId=null;
+function openCustSheet(c){
+  custEditId = c? c.id : null;
+  $('custSheetTitle').textContent = c? '✏️ কাস্টমার সম্পাদনা' : '👥 নতুন কাস্টমার';
+  $('custName').value = c? (c.name||'') : '';
+  $('custPhone').value = c? (c.phone||'') : '';
+  $('custEmail').value = c? (c.email||'') : '';
+  $('custAddr').value = c? (c.address||'') : '';
+  $('custNote').value = c? (c.note||'') : '';
+  $('sheetCust').classList.add('on');
+}
+function saveCust(){
+  var n=($('custName').value||'').trim(), ph=($('custPhone').value||'').trim();
+  var em=($('custEmail').value||'').trim(), ad=($('custAddr').value||'').trim(), nt=($('custNote').value||'').trim();
+  if(!n && !ph){ toast('নাম বা মোবাইল অন্তত একটা দিন'); return; }
+  if(custEditId){
+    var c=db.customers.filter(function(x){return x.id===custEditId;})[0];
+    if(!c){ toast('খুঁজে পাওয়া যায়নি'); return; }
+    c.name=n||c.name; c.phone=ph; c.email=em; c.address=ad; c.note=nt;
+  } else {
+    var dup=ph? db.customers.filter(function(x){return phoneKey(x.phone)===phoneKey(ph);})[0] : null;
+    if(dup){ dup.name=n||dup.name; dup.email=em||dup.email; dup.address=ad||dup.address; dup.note=nt||dup.note; }
+    else db.customers.unshift({ id:'c'+now()+Math.floor(Math.random()*900), name:(n||'কাস্টমার'),
+      phone:ph, email:em, address:ad, note:nt, createdAt:now() });
+  }
+  save(); renderKhata(); $('sheetCust').classList.remove('on'); toast('খাতায় সেভ হয়েছে ✓');
+}
+
+/* ---------- কাস্টমারের সব দেখানো ---------- */
+function showCustView(id){
+  var c=db.customers.filter(function(x){return x.id===id;})[0]; if(!c) return;
+  var js=custJobs(c).sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
+  var as=custArch(c).sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
+  var busy=js.filter(function(j){return j.status!=='delivered';}).length;
+  var body =
+    '<h3>'+esc(c.name||'কাস্টমার')+'</h3>'+
+    '<div class="help">'+
+      (c.phone? '📱 '+esc(c.phone)+'<br>':'')+
+      (c.email? '✉️ '+esc(c.email)+'<br>':'')+
+      (c.address? '🏠 '+esc(c.address)+'<br>':'')+
+      (c.note? '📝 '+esc(c.note)+'<br>':'')+
+      '🧾 কাজ '+bn(js.length)+(busy? ' · চলমান '+bn(busy):'')+' · 📦 আর্কাইভ '+bn(as.length)+
+    '</div>'+
+    '<label class="fl">🧾 কাজের তালিকা</label>'+
+    (js.length? js.map(function(j){
+      var st=STATUS[j.status]||STATUS.received;
+      return '<div class="kh-card" style="box-shadow:none;border:1.5px solid var(--line);margin-bottom:8px">'+
+        '<div class="kh-head"><div class="kh-name">টোকেন #'+esc(j.token)+'</div><span class="badge '+st.c+'">'+st.t+'</span></div>'+
+        '<div class="kh-meta">'+esc(jobSummary(j))+'</div>'+
+        '<div class="kh-meta">💰 '+money(jobTotal(j))+' · 📅 '+dstr(j.createdAt)+'</div>'+
+      '</div>';
+    }).join('') : '<div class="kh-empty" style="padding:14px">কোনো কাজ নেই</div>')+
+    '<label class="fl">📦 ডেলিভারি আর্কাইভ</label>'+
+    (as.length? as.map(function(a){
+      var names=(a.items||[]).map(function(i){return i.name;}).join(', ');
+      return '<div class="kh-card" style="box-shadow:none;border:1.5px solid var(--line);margin-bottom:8px">'+
+        '<div class="kh-head"><div class="kh-name">'+esc(names||'ডেলিভারি')+'</div><span class="serial">'+serialShow(a.serial)+'</span></div>'+
+        '<div class="kh-meta">💰 '+money(a.total||0)+' · 📅 '+dstr(a.createdAt)+'</div>'+
+        ((a.files&&a.files.length)? '<div class="kh-files">📎 '+esc(a.files.join(' · '))+'</div>':'')+
+      '</div>';
+    }).join('') : '<div class="kh-empty" style="padding:14px">এখনো কোনো ডেলিভারি নেই</div>')+
+    '<div class="row2" style="margin-top:12px">'+
+      '<button class="btn btn-ghost" id="cvEdit">✏️ এডিট</button>'+
+      (phoneKey(c.phone)? '<a class="btn btn-wa" style="text-decoration:none" href="'+esc(waLink(c.phone,''))+'" target="_blank" rel="noopener">WhatsApp</a>':'')+
+    '</div>'+
+    '<button class="btn btn-ghost" style="width:100%;margin-top:9px" data-close="1">বন্ধ করুন</button>';
+  $('custViewBody').innerHTML=body;
+  $('sheetCustView').classList.add('on');
+  var e=$('cvEdit'); if(e) e.onclick=function(){ $('sheetCustView').classList.remove('on'); openCustSheet(c); };
+}
+
+/* ---------- আর্কাইভ এন্ট্রি শিট ---------- */
+var archEditId=null;
+function openArchSheet(a){
+  archEditId = a? a.id : null;
+  $('archSheetTitle').textContent = a? '📦 আর্কাইভ এন্ট্রি সম্পাদনা' : '📦 নতুন আর্কাইভ এন্ট্রি';
+  var sn = a? a.serial : (db.settings.serialSeq||1);
+  $('archSerialNote').innerHTML = 'সিরিয়াল নম্বর: <b>'+serialShow(sn)+'</b>' + (a? '' : '<br>সেভ করলেই এই নম্বরটা স্থায়ী হবে।');
+  $('archName').value  = a? (a.name||'') : '';
+  $('archPhone').value = a? (a.phone||'') : '';
+  $('archEmail').value = a? (a.email||'') : '';
+  $('archAddr').value  = a? (a.address||'') : '';
+  $('archFiles').value = a? ((a.files||[]).join('\n')) : '';
+  $('archLink').value  = a? (a.link||'') : '';
+  $('archNote').value  = a? (a.note||'') : '';
+  $('archDelBtn').style.display = a? 'block':'none';
+  $('sheetArch').classList.add('on');
+}
+function saveArch(){
+  var n=($('archName').value||'').trim(), ph=($('archPhone').value||'').trim();
+  var em=($('archEmail').value||'').trim(), ad=($('archAddr').value||'').trim();
+  var files=($('archFiles').value||'').split('\n').map(function(x){return x.trim();}).filter(function(x){return x;});
+  var lk=($('archLink').value||'').trim(), nt=($('archNote').value||'').trim();
+  if(!n && !ph && !files.length){ toast('নাম, মোবাইল বা ফাইলের নাম অন্তত একটা দিন'); return; }
+  if(archEditId){
+    var a=db.archive.filter(function(x){return x.id===archEditId;})[0]; if(!a){ toast('খুঁজে পাওয়া যায়নি'); return; }
+    a.name=n||'কাস্টমার'; a.phone=ph; a.email=em; a.address=ad; a.files=files; a.link=lk; a.note=nt;
+    if(lk && !a.link) a.link=lk;
+  } else {
+    if(!db.settings.serialSeq) db.settings.serialSeq=1;
+    var c=findCust(n,ph)||{};
+    db.archive.unshift({ id:'a'+now()+Math.floor(Math.random()*900), serial:db.settings.serialSeq++,
+      jobId:'', token:'', name:(n||'কাস্টমার'), phone:ph, email:(em||c.email||''), address:(ad||c.address||''),
+      items:[], total:0, paid:false, files:files, link:lk, note:nt, createdAt:now() });
+  }
+  save(); renderKhata(); $('sheetArch').classList.remove('on'); toast('আর্কাইভে সেভ হয়েছে ✓');
+}
+
 /* ---------- wiring ---------- */
-function renderAll(){ renderHeader(); renderJobs(); renderRates(); renderQR(); renderSettings(); }
+function renderAll(){ renderHeader(); renderJobs(); renderRates(); renderKhata(); renderQR(); renderSettings(); }
 
 document.addEventListener('click', function(e){
   var t=e.target.closest ? e.target.closest('[data-act],[data-close],[data-svc],[data-q],[data-x],[data-rx],[data-v],[data-f],[data-tool],[data-ppc],[data-idc]') : null;
@@ -4001,6 +4368,59 @@ $('addRateBtn').onclick=function(){
   $('newRateName').value=''; $('newRatePrice').value='';
   renderRates(); toast('যোগ হয়েছে ✓');
 };
+
+
+/* ---------- খাতার বোতাম ---------- */
+$('khataSearch').addEventListener('input', function(){ renderKhata(); });
+$('custSaveBtn').onclick=saveCust;
+$('archSaveBtn').onclick=saveArch;
+$('archFileBtn').onclick=function(){ $('archFilePick').click(); };
+$('archFilePick').onchange=function(){
+  var names=[]; for(var i=0;i<this.files.length;i++) names.push(this.files[i].name);
+  var old=($('archFiles').value||'').trim();
+  $('archFiles').value = (old? old+'\n':'')+names.join('\n');
+  this.value='';
+  toast(names.length+' টা ফাইলের নাম যোগ হলো');
+};
+$('archDelBtn').onclick=function(){
+  var a=db.archive.filter(function(x){return x.id===archEditId;})[0];
+  if(!a) return;
+  if(!confirm('সিরিয়াল '+serialShow(a.serial)+' মুছে ফেলবেন?')) return;
+  db.archive=db.archive.filter(function(x){return x.id!==archEditId;});
+  save(); renderKhata(); $('sheetArch').classList.remove('on'); toast('মুছে ফেলা হয়েছে');
+};
+document.addEventListener('click', function(e){
+  var t=e.target.closest? e.target.closest('[data-khata],[data-cust],[data-arch]') : null;
+  if(!t) return;
+  if(t.hasAttribute('data-khata')){ khataTab=t.getAttribute('data-khata'); renderKhata(); return; }
+  if(t.hasAttribute('data-cust')){
+    var a1=t.getAttribute('data-cust'), id1=t.getAttribute('data-id');
+    var c1=db.customers.filter(function(x){return x.id===id1;})[0];
+    if(a1==='new') return openCustSheet(null);
+    if(a1==='edit') return openCustSheet(c1);
+    if(a1==='view') return showCustView(id1);
+    if(a1==='wa'){ var l1=waLink(c1&&c1.phone,''); if(l1) window.open(l1,'_blank'); else toast('নম্বর নেই'); return; }
+    if(a1==='del'){
+      if(!c1) return;
+      if(!confirm((c1.name||'কাস্টমার')+' কে খাতা থেকে মুছবেন? কাজ ও আর্কাইভ থাকবে।')) return;
+      db.customers=db.customers.filter(function(x){return x.id!==id1;});
+      save(); renderKhata(); toast('খাতা থেকে মুছে ফেলা হয়েছে'); return;
+    }
+  }
+  if(t.hasAttribute('data-arch')){
+    var a2=t.getAttribute('data-arch'), id2=t.getAttribute('data-id');
+    var e2=db.archive.filter(function(x){return x.id===id2;})[0];
+    if(a2==='new') return openArchSheet(null);
+    if(a2==='edit') return openArchSheet(e2);
+    if(a2==='open'){ if(e2&&e2.link) window.open(e2.link,'_blank'); return; }
+    if(a2==='del'){
+      if(!e2) return;
+      if(!confirm('সিরিয়াল '+serialShow(e2.serial)+' মুছে ফেলবেন?')) return;
+      db.archive=db.archive.filter(function(x){return x.id!==id2;});
+      save(); renderKhata(); toast('মুছে ফেলা হয়েছে'); return;
+    }
+  }
+});
 
 load(); renderAll();
 
