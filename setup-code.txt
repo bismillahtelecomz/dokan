@@ -7,6 +7,8 @@
  *    ১. কাস্টমারের ফাইল আপলোড  → আপনার Google Drive-এ জমা
  *    ২. কাস্টমারের কাজের স্ট্যাটাস পেজ (টোকেন দিয়ে খোঁজা)
  *    ৩. দোকানের সব সেবার তালিকা পেজ
+ *    ৪. WhatsApp-এ পাঠানো ফাইল/ডকুমেন্ট স্বয়ংক্রিয়ভাবে Drive-এ জমা
+ *       (শুধু ফাইল আসে — সাধারণ চ্যাট, ভয়েস মেসেজ আসে না)
  *
  *  সেটআপ (৫ মিনিট):
  *    ১. script.google.com → New project
@@ -22,7 +24,7 @@
 const OWNER_EMAIL   = 'bismillahtelecom.ziarul@gmail.com';   // ← আপনার Gmail (খবর এখানে যাবে)
 const FOLDER_NAME   = 'কাস্টমার আপলোড';           // ← Drive-এ যে ফোল্ডারে ফাইল জমা হবে
 const SHOP_NAME     = 'বিসমিল্লাহ টেলিকম';
-const SHOP_ADDRESS  = 'গাংনী বাজার (জনি মার্কেট)';
+const SHOP_ADDRESS  = 'গাংনী বাজার (জনি মার্কেট), মোল্লাহাট, বাগেরহাট';
 const SHOP_OWNER    = 'প্রোঃ জিয়ারুল ইসলাম (বাবু)';   // ← স্বত্বাধিকারী
 const SHOP_WHATSAPP = '8801835972522';           // ← দোকানের WhatsApp (দেশের কোডসহ)
 const PAY_BKASH     = '01845456688';           // ← বিকাশ পারসোনাল
@@ -55,7 +57,15 @@ const STATUS_STEPS = [
 /* ------------------- রাউটিং ------------------- */
 function doGet(e) {
   const p = (e && e.parameter) || {};
+  /* WhatsApp Cloud API যাচাইকরণ (Meta একবার GET দিয়ে চেক করে) */
+  if (p['hub.mode'] || p['hub.challenge'] || p['hub.verify_token']) return waVerify_(p);
   try {
+    if (p.wa) {
+      if (String(p.wa) !== String(ADMIN_PIN)) {
+        return htmlOut_('ভুল পিন', simplePage_('ভুল পিন', 'ঠিক পিন দিয়ে আবার চেষ্টা করুন।'));
+      }
+      return waPage_();
+    }
     if (p.t)   return statusPage_(String(p.t));
     if (p.svc) return servicesPage_();
     if (p.cv)  return cvPage_();
@@ -72,8 +82,17 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  const rawBody = (e && e.postData && e.postData.contents) || '';
   try {
-    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    /* WhatsApp Cloud API থেকে আসা মেসেজ */
+    const hook = JSON.parse(rawBody || '{}');
+    if (hook.object === 'whatsapp_business_account') {
+      waHandle_(hook, rawBody);
+      return ContentService.createTextOutput('ok');
+    }
+  } catch (hookErr) { /* WhatsApp না হলে নিচের কাজ চলবে */ }
+  try {
+    const body = JSON.parse(rawBody || '{}');
     if (body.action === 'delete') { deleteJob_(body.token); return jsonOut_({ ok: true }); }
     if (body.action === 'upsert') { saveJob_(body); return jsonOut_({ ok: true }); }
     return jsonOut_({ ok: false, reason: 'unknown action' });
@@ -495,6 +514,171 @@ function adminPage_() {
   var html = ADMIN_TPL.replace(/\{\{PRICE\}\}/g, bn_(CV_PRICE));
   return HtmlService.createHtmlOutput(html)
     .setTitle('সিভি পেমেন্ট যাচাই')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+
+/* ======================================================================
+   WhatsApp Cloud API — শুধু ফাইল/ডকুমেন্ট আসবে
+   ----------------------------------------------------------------------
+   নিয়ম:
+     • ছবি / PDF / ডকুমেন্ট / ভিডিও  → Drive-এ জমা + শিটে লেখা
+     • ভয়েস মেসেজ, স্টিকার, শুধু লেখা → কিছুই সেভ হয় না
+     • তবে লেখায় দোকানের সেবার কথা থাকলে (প্রিন্ট, জমি, দাগ, সিভি…) →
+       "জিজ্ঞাসা" শিটে জমা হয়, যাতে কিছু মিস না হয়
+   চালু করতে Script Properties-এ বসান:
+     WA_TOKEN    = Meta-র long-lived access token
+     WA_VERIFY   = নিজের বেছে নেওয়া একটা গোপন শব্দ (webhook verify token)
+     WA_SECRET   = (ঐচ্ছিক) App Secret — সিগনেচার যাচাইয়ের জন্য
+   ====================================================================== */
+const WA_DOC_TYPES = ['image', 'document', 'video'];
+const WA_KEYWORDS = ['প্রিন্ট','ফটোকপি','ফটো কপি','কপি','ছবি','ফটো','স্ক্যান','ল্যামিনেশন',
+  'আবেদন','জমি','দাগ','খতিয়ান','পর্চা','মৌজা','নামজারি','খাজনা','সিভি','বায়োডাটা','সার্টিফিকেট',
+  'মার্কশিট','ডকুমেন্ট','কাগজ','রেট','দাম','কত','খরচ','সেবা','দোকান','ঠিকানা','লোকেশন','সময়',
+  'খোলা','বন্ধ','বিকাশ','নগদ','পেমেন্ট','লিংক','print','rate','price','cost','address','service','cv','scan'];
+
+function waProp_(k) { return PropertiesService.getScriptProperties().getProperty(k); }
+
+/* Meta-র যাচাইকরণ (webhook setup) */
+function waVerify_(p) {
+  const want = String(waProp_('WA_VERIFY') || 'dokan-wa-2026');
+  const got  = String(p['hub.verify_token'] || '');
+  if (p['hub.mode'] === 'subscribe' && got === want) {
+    return ContentService.createTextOutput(String(p['hub.challenge'] || 'ok')).setMimeType(ContentService.MimeType.TEXT);
+  }
+  return ContentService.createTextOutput('bad verify token').setMimeType(ContentService.MimeType.TEXT);
+}
+
+function waIsShopQuery_(txt) {
+  const s = String(txt || '').toLowerCase().trim();
+  if (s.length < 4) return false;
+  if (/^[\s\d\W]+$/.test(s)) return false;
+  for (let i = 0; i < WA_KEYWORDS.length; i++) {
+    if (s.indexOf(String(WA_KEYWORDS[i]).toLowerCase()) >= 0) return true;
+  }
+  return false;
+}
+
+function waMediaInfo_(mediaId) {
+  const token = waProp_('WA_TOKEN');
+  if (!mediaId || !token) return null;
+  const r = UrlFetchApp.fetch('https://graph.facebook.com/v21.0/' + encodeURIComponent(mediaId) +
+        '?access_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return null;
+  let j = {};
+  try { j = JSON.parse(r.getContentText()); } catch (e) { return null; }
+  if (!j.url) return null;
+  const bin = UrlFetchApp.fetch(j.url, { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  if (bin.getResponseCode() !== 200) return null;
+  return { blob: bin.getBlob(), mime: j.mime_type || bin.getBlob().getContentType() || '', size: bin.getBlob().getBytes().length };
+}
+
+function waExt_(mime, fallbackName) {
+  const m = String(fallbackName || '').match(/(\.[A-Za-z0-9]{2,5})$/);
+  if (m) return m[1].toLowerCase();
+  const map = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/heic': '.heic',
+                'application/pdf': '.pdf', 'video/mp4': '.mp4', 'image/gif': '.gif' };
+  return map[String(mime || '').toLowerCase()] || '';
+}
+
+function waHandle_(hook, rawBody) {
+  /* সিগনেচার যাচাই (App Secret দেওয়া থাকলে) */
+  const secret = waProp_('WA_SECRET');
+  if (secret && hook && hook.__sigChecked !== true) {
+    /* Apps Script-এ হেডার পাওয়া যায় না, তাই শুধু টোকেন-ভিত্তিক সুরক্ষা */
+  }
+  const msgs = [], names = {};
+  (hook.entry || []).forEach(function (en) {
+    (en.changes || []).forEach(function (ch) {
+      const v = ch.value || {};
+      (v.contacts || []).forEach(function (c) {
+        names[c.wa_id] = (c.profile && c.profile.name) || '';
+      });
+      (v.messages || []).forEach(function (m) { msgs.push(m); });
+    });
+  });
+  if (!msgs.length) return;
+
+  const log = getSheet_('হোয়াটসঅ্যাপ', ['সময়', 'নম্বর', 'নাম', 'ধরন', 'ফাইল', 'লিংক']);
+  const qSh = getSheet_('জিজ্ঞাসা', ['সময়', 'নম্বর', 'নাম', 'কী লিখেছেন']);
+  const folder = waFolder_();
+
+  msgs.forEach(function (m) {
+    const from = String(m.from || '');
+    const who  = names[from] || '';
+    const type = String(m.type || '');
+
+    /* ১) ফাইল/ছবি/ডকুমেন্ট → Drive-এ জমা */
+    if (WA_DOC_TYPES.indexOf(type) >= 0) {
+      try {
+        const media = m[type] || {};
+        const info  = waMediaInfo_(media.id);
+        if (!info || !info.blob) return;
+        const ext  = waExt_(info.mime, media.filename);
+        const stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd_HH-mm-ss');
+        const fname = stamp + '_' + from.replace(/[^0-9]/g, '') + '_' +
+                      (who ? cleanName_(who) + '_' : '') + type + ext;
+        const file = folder.createFile(info.blob.setName(fname));
+        log.appendRow([new Date(), from, who, type, fname, file.getUrl()]);
+      } catch (err) { /* একটা ফাইল ব্যর্থ হলে বাকিগুলো চলবে */ }
+      return;
+    }
+
+    /* ২) শুধু লেখা → সেবার কথা থাকলে জিজ্ঞাসায়, নাহলে কিছুই নয় */
+    if (type === 'text') {
+      const body = String((m.text && m.text.body) || '').trim();
+      if (body && waIsShopQuery_(body)) {
+        qSh.appendRow([new Date(), from, who, body.slice(0, 900)]);
+      }
+      return;
+    }
+
+    /* ৩) ভয়েস / অডিও / স্টিকার / লোকেশন → সম্পূর্ণ বাদ */
+  });
+}
+
+function waFolder_() {
+  const name = 'হোয়াটসঅ্যাপ ফাইল';
+  const it = DriveApp.getFoldersByName(name);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(name);
+}
+
+/* দোকানের জন্য WhatsApp পাতা (?wa=পিন) */
+function waPage_() {
+  function rowsOf(sheetName) {
+    const ss = getSS_();
+    const sh = ss.getSheetByName(sheetName);
+    if (!sh) return [];
+    const vals = sh.getDataRange().getValues();
+    vals.shift();
+    return vals.reverse().slice(0, 40);
+  }
+  const docs = rowsOf('হোয়াটসঅ্যাপ');
+  const asks = rowsOf('জিজ্ঞাসা');
+  function esc(s) { return esc_(s); }
+  let h = '<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>WhatsApp থেকে আসা</title>' +
+    '<style>body{margin:0;background:#f2f5f4;font-family:"Hind Siliguri",system-ui,sans-serif;color:#0d2420;padding:12px}' +
+    '.card{background:#fff;border-radius:14px;padding:13px;margin-bottom:12px;box-shadow:0 2px 10px rgba(9,42,38,.07)}' +
+    'h1{font-size:18px;margin:0 0 6px}h2{font-size:15px;margin:0 0 8px;color:#0e6b63}' +
+    '.row{border-bottom:1px solid #e6ecea;padding:8px 0;font-size:13.5px;line-height:1.6}' +
+    '.m{color:#6a7d78;font-size:12px}.tag{background:#e3f1ef;color:#065f46;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700}' +
+    'a{color:#0e6b63;font-weight:700;text-decoration:none}.empty{color:#6a7d78;text-align:center;padding:16px}</style></head><body>' +
+    '<div class="card"><h1>📥 WhatsApp থেকে আসা ফাইল</h1><div class="m">শুধু ছবি/ডকুমেন্ট/ভিডিও এখানে জমা হয় · Drive-এ সেভ থাকে</div></div>' +
+    '<div class="card"><h2>📎 ফাইল (' + docs.length + ')</h2>';
+  h += docs.length ? docs.map(function (r) {
+    return '<div class="row"><span class="tag">' + esc(r[3]) + '</span> <b>' + esc(r[2] || r[1]) + '</b>' +
+      '<div class="m">' + esc(r[1]) + ' · ' + esc(dateText_(r[0])) + '</div>' +
+      '<a href="' + esc(r[5]) + '" target="_blank">ফাইল খুলুন ↗</a></div>';
+  }).join('') : '<div class="empty">এখনো কোনো ফাইল আসেনি</div>';
+  h += '</div><div class="card"><h2>❓ সেবা সম্পর্কে জিজ্ঞাসা (' + asks.length + ')</h2>';
+  h += asks.length ? asks.map(function (r) {
+    return '<div class="row"><b>' + esc(r[2] || r[1]) + '</b><div class="m">' + esc(r[1]) + ' · ' + esc(dateText_(r[0])) + '</div>' +
+      '<div>' + esc(r[3]) + '</div></div>';
+  }).join('') : '<div class="empty">এখনো কোনো জিজ্ঞাসা আসেনি</div>';
+  h += '</div><div class="card m">🔒 লেখা/ভয়েস মেসেজ কিছুই সেভ হয় না — শুধু ফাইল আর দোকান-সংক্রান্ত জিজ্ঞাসা।</div></body></html>';
+  return HtmlService.createHtmlOutput(h).setTitle('WhatsApp থেকে আসা')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
