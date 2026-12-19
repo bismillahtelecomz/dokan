@@ -124,9 +124,16 @@
 var CFG = {
   wa: '8801835972522',
   intake: 'আসসালামু আলাইকুম। আমি "বিসমিল্লাহ টেলিকম"-এ ছবি/ডকুমেন্ট প্রিন্ট করাতে চাই।\n\nনাম:\nযা লাগবে:\n\n(নিচে ছবি বা ফাইল পাঠাচ্ছি)',
-  apiUrl: '',   /* ← Apps Script /exec লিংক এখানে বসবে (Deploy হলে) */
-  cvUrl: ''     /* ← ফাঁকা থাকলে সিভির পেজ বন্ধ থাকবে */
+  apiUrl: 'https://script.google.com/macros/s/AKfycbxo1QMdrpIZCfhh_LzcKbYg_-IBS1R5-A7pl0kvG16XisjIdqm1LOSlu9Squxu4P1ff/exec',
+  cvUrl: 'https://script.google.com/macros/s/AKfycbxo1QMdrpIZCfhh_LzcKbYg_-IBS1R5-A7pl0kvG16XisjIdqm1LOSlu9Squxu4P1ff/exec?cv=1'
 };
+
+/* দোকানদার অ্যাপের সেটিংসে লিংক দিলে সেটাই ব্যবহার হবে */
+try{
+  var _d=JSON.parse(localStorage.getItem('dokansathi.v1')||'null');
+  var _u=_d&&_d.settings&&(_d.settings.drive||'').toString().trim();
+  if(_u.indexOf('http')===0){ CFG.apiUrl=_u; CFG.cvUrl=_u+'?cv=1'; }
+}catch(e){}
 
 function waHref(){ return 'https://wa.me/'+CFG.wa+'?text='+encodeURIComponent(CFG.intake); }
 document.getElementById('waTile').href = waHref();
