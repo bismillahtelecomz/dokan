@@ -66,6 +66,9 @@
 .lythumbs img.on{border-color:#0d9488}
 .lyhelp{font-size:12.5px;color:#5b6f6b;line-height:1.6;margin-top:8px}
 .lysaveinfo{font-size:12.5px;font-weight:700;color:#0d9488;margin-top:8px;min-height:16px}
+.lybox{margin-top:12px;border:1px solid #e3eae8;border-radius:12px;padding:8px 10px;background:#fbfcfc}
+.lybox summary{font-weight:800;font-size:13.5px;cursor:pointer}
+.lybox[open]{padding-bottom:12px}
 .lyfoot{margin-top:14px;display:flex;gap:8px}
 .lyfoot .lybtn{flex:1}
 @media(min-width:1000px){
@@ -173,6 +176,24 @@
       '<button class="lybtn ghost" data-ly="wipe">🗑️ সেভ মুছুন</button>'+
     '</div>'+
     '<div class="lysaveinfo" id="lySaveInfo"></div>'+
+    '<details class="lybox" id="lyTextBox">'+
+      '<summary>🔤 লেখা / তারিখ বসান</summary>'+
+      '<input class="lyinp" id="lyTxText" placeholder="যেমন: নাম, তারিখ, দাম" style="margin-top:8px" />'+
+      '<div class="lybar">'+
+        '<button class="lybtn ghost" data-lyt="today">📅 আজকের তারিখ</button>'+
+        '<button class="lybtn ghost" data-lyt="bold">অক্ষর মোটা</button>'+
+        '<button class="lybtn ghost" data-lyt="color">রং বদলান</button>'+
+      '</div>'+
+      '<label class="lylbl">অক্ষরের মাপ (মিমি)</label>'+
+      '<input type="range" id="lyTxSize" min="3" max="25" value="8" style="width:100%;accent-color:#0d9488" />'+
+      '<div class="lybar">'+
+        '<button class="lybtn main" data-lyt="add">এই লেখাটা বসান</button>'+
+        '<button class="lybtn ghost" data-lyt="edit">বাছা লেখাটা বদলান</button>'+
+      '</div>'+
+    '</details>'+
+    '<div class="lybar">'+
+      '<button class="lybtn ghost" style="flex:1 1 100%" data-ly="pdf">⬇️ সব পেজ PDF নামান</button>'+
+    '</div>'+
     '<div id="fxPanelLY"></div>'+
     '<div class="lybar">'+
       '<button class="lybtn main" style="flex:1 1 100%" data-ly="print">🖨️ সব পেজ প্রিন্ট (A4)</button>'+
@@ -233,30 +254,46 @@
   function paint(ctx,page,s,cut){
     var items=page.items;
     for(var i=0;i<items.length;i++){
-      var it=items[i], img=imgFor(it, cut);
-      if(!img) continue;
-      var cw=img.width||img.naturalWidth, chh=img.height||img.naturalHeight;
-      var pw=it.w*s, ph=it.h*s, px=it.x*s, py=it.y*s;
-      ctx.save();
-      ctx.translate(px+pw/2, py+ph/2);
-      if(it.rot) ctx.rotate(it.rot*Math.PI/180);
-      var dw=(it.rot%180)?ph:pw, dh=(it.rot%180)?pw:ph;
-      try{ ctx.drawImage(img, it.fx0*cw, it.fy0*chh, it.fw*cw, it.fh*chh, -dw/2, -dh/2, dw, dh); }catch(e){}
-      ctx.restore();
-      if(cut){
-        var g=s*1.5;
+      var it=items[i];
+      if(it.type==='text'){
+        /* লেখা */
+        var fs=Math.max(2, it.size||8)*s;
         ctx.save();
-        ctx.setLineDash([s*2, s*1.5]);
-        ctx.strokeStyle='#aab8b4';
-        ctx.lineWidth=Math.max(1, s*0.22);
-        ctx.strokeRect(px-g, py-g, pw+2*g, ph+2*g);
+        ctx.font=(it.bold?'800 ':'600 ')+fs+'px "Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif';
+        ctx.fillStyle=it.color||'#111111';
+        ctx.textAlign='center'; ctx.textBaseline='middle';
+        try{ ctx.fillText(it.text||'', (it.x+it.w/2)*s, (it.y+it.h/2)*s, (it.w||page.w)*s); }
+        catch(e){}
         ctx.restore();
-      } else if(i===LY.sel){
+      } else {
+        var img=imgFor(it, cut);
+        if(img){
+          var cw=img.width||img.naturalWidth, chh=img.height||img.naturalHeight;
+          var pw=it.w*s, ph=it.h*s, px=it.x*s, py=it.y*s;
+          ctx.save();
+          ctx.translate(px+pw/2, py+ph/2);
+          if(it.rot) ctx.rotate(it.rot*Math.PI/180);
+          var dw=(it.rot%180)?ph:pw, dh=(it.rot%180)?pw:ph;
+          try{ ctx.drawImage(img, it.fx0*cw, it.fy0*chh, it.fw*cw, it.fh*chh, -dw/2, -dh/2, dw, dh); }catch(e){}
+          ctx.restore();
+          if(cut){
+            var g=s*1.5;
+            ctx.save();
+            ctx.setLineDash([s*2, s*1.5]);
+            ctx.strokeStyle='#aab8b4';
+            ctx.lineWidth=Math.max(1, s*0.22);
+            ctx.strokeRect(px-g, py-g, pw+2*g, ph+2*g);
+            ctx.restore();
+          }
+        }
+      }
+      if(!cut && i===LY.sel){
+        var qx=it.x*s, qy=it.y*s, qw=it.w*s, qh=it.h*s;
         ctx.save();
         ctx.setLineDash([7,5]); ctx.lineWidth=2; ctx.strokeStyle='#0d9488';
-        ctx.strokeRect(px, py, pw, ph);
+        ctx.strokeRect(qx, qy, qw, qh);
         ctx.setLineDash([]); ctx.fillStyle='#0d9488';
-        [[px,py],[px+pw,py],[px+pw,py+ph],[px,py+ph]].forEach(function(p){
+        [[qx,qy],[qx+qw,qy],[qx+qw,qy+qh],[qx,qy+qh]].forEach(function(p){
           ctx.fillRect(p[0]-7, p[1]-7, 14, 14);
         });
         ctx.restore();
@@ -317,54 +354,94 @@
     }
     return -1;
   }
-  var drag=null;
+  var drag=null, pts={};
+  function pdist(a,b){ var dx=a.x-b.x, dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy); }
   function bindCanvas(){
     var cv=$('lyCanvas'); if(!cv || cv.getAttribute('data-ly-bind')==='1') return;
     cv.setAttribute('data-ly-bind','1');
     cv.addEventListener('pointerdown', function(e){
-      var p=pt(e), ci=(LY.sel>=0)?cornerAt(p):-1;
+      var p=pt(e);
+      pts[e.pointerId]={x:p.cx, y:p.cy};
+      var ids=Object.keys(pts);
+      if(ids.length===2){
+        /* দুই আঙুল — একসাথে ছোট-বড় (দুই আঙুলের মাঝখানে যে ছবি/লেখা আছে) */
+        var mid={ x:(pts[ids[0]].x+pts[ids[1]].x)/2/S, y:(pts[ids[0]].y+pts[ids[1]].y)/2/S };
+        var i=hitTest(mid);
+        if(i<0 && LY.sel>=0) i=LY.sel;
+        if(i<0) i=hitTest(p);
+        if(i>=0){
+          LY.sel=i;
+          var a2=lyItems()[i];
+          drag={mode:'pinch', i:i, d0:pdist(pts[ids[0]], pts[ids[1]])||1,
+                w0:a2.w, s0:a2.size||0, cx:a2.x+a2.w/2, cy:a2.y+a2.h/2, ratio:a2.w/a2.h};
+          preview();
+        }
+        e.preventDefault();
+        return;
+      }
+      if(ids.length>2) return;
+      var ci=(LY.sel>=0)?cornerAt(p):-1;
       if(ci>=0){
         var a=lyItems()[LY.sel];
         drag={mode:'size', i:LY.sel, corner:ci,
-              ax:(ci===0||ci===3)? a.x+a.w : a.x,      /* উল্টো দিকের কোণা স্থির */
+              ax:(ci===0||ci===3)? a.x+a.w : a.x,
               ay:(ci===0||ci===1)? a.y+a.h : a.y,
               ratio:a.w/a.h};
       } else {
-        var i=hitTest(p);
-        LY.sel=i;
-        if(i>=0){
-          var it=lyItems()[i];
-          drag={mode:'move', i:i, dx:p.x-it.x, dy:p.y-it.y};
-        } else drag=null;
+        var j=hitTest(p);
+        LY.sel=j;
+        if(j>=0){ var it=lyItems()[j]; drag={mode:'move', i:j, dx:p.x-it.x, dy:p.y-it.y}; }
+        else drag=null;
       }
       if(drag && cv.setPointerCapture) try{ cv.setPointerCapture(e.pointerId); }catch(err){}
       e.preventDefault(); preview();
     });
     cv.addEventListener('pointermove', function(e){
+      if(pts[e.pointerId]){ var q=pt(e); pts[e.pointerId]={x:q.cx, y:q.cy}; }
       if(!drag) return;
-      var p=pt(e), a=lyItems()[drag.i], page=lyPage();
-      if(!a) return;
+      var p=pt(e), page=lyPage(), a=lyItems()[drag.i];
+      if(!a){ drag=null; return; }
+      if(drag.mode==='pinch'){
+        var ids=Object.keys(pts);
+        if(ids.length<2) return;
+        var k=pdist(pts[ids[0]], pts[ids[1]])/drag.d0;
+        if(a.type==='text'){
+          a.size=Math.max(3, Math.min(40, (drag.s0||8)*k));
+          a.h=Math.max(3, a.size*1.45);
+        } else {
+          var w=Math.max(5, Math.min(page.w, drag.w0*k));
+          var h=w/drag.ratio;
+          a.w=w; a.h=h;
+          a.x=Math.max(0, Math.min(page.w-w, drag.cx-w/2));
+          a.y=Math.max(0, Math.min(page.h-h, drag.cy-h/2));
+        }
+        e.preventDefault(); preview();
+        return;
+      }
       if(drag.mode==='move'){
         var vw=(a.rot%180)?a.h:a.w, vh=(a.rot%180)?a.w:a.h;
         a.x=Math.max(0, Math.min(page.w-vw, p.x-drag.dx));
         a.y=Math.max(0, Math.min(page.h-vh, p.y-drag.dy));
       } else {
-        var w=Math.max(5, Math.abs(p.x-drag.ax));
-        var hMax=(Math.abs(p.y-drag.ay)||1)*1;
-        /* কোন দিকে টানছেন সেই অনুযায়ী প্রস্থ ঠিক হয়, উচ্চতা অনুপাতে */
-        w=Math.min(w, Math.abs(p.y-drag.ay)*drag.ratio, page.w, page.h*drag.ratio);
-        w=Math.max(5, w);
-        var h=w/drag.ratio;
-        a.w=w; a.h=h;
-        a.x=(drag.corner===0||drag.corner===3)? drag.ax-w : drag.ax;
-        a.y=(drag.corner===0||drag.corner===1)? drag.ay-h : drag.ay;
-        a.x=Math.max(0,Math.min(page.w-w,a.x));
-        a.y=Math.max(0,Math.min(page.h-h,a.y));
+        var w2=Math.max(5, Math.abs(p.x-drag.ax));
+        w2=Math.min(w2, Math.abs(p.y-drag.ay)*drag.ratio, page.w, page.h*drag.ratio);
+        w2=Math.max(5, w2);
+        var h2=w2/drag.ratio;
+        if(a.type==='text'){ a.size=Math.max(3, Math.min(40, h2*0.69)); h2=Math.max(3, a.size*1.45); }
+        a.w=w2; a.h=h2;
+        a.x=(drag.corner===0||drag.corner===3)? drag.ax-w2 : drag.ax;
+        a.y=(drag.corner===0||drag.corner===1)? drag.ay-h2 : drag.ay;
+        a.x=Math.max(0,Math.min(page.w-w2,a.x));
+        a.y=Math.max(0,Math.min(page.h-h2,a.y));
       }
       e.preventDefault(); preview();
     });
-    ['pointerup','pointercancel'].forEach(function(ev){
-      cv.addEventListener(ev, function(){ if(drag){ drag=null; preview(); scheduleSave(); } });
+    ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+      cv.addEventListener(ev, function(e){
+        if(ev!=='pointerleave' && pts[e.pointerId]) delete pts[e.pointerId];
+        if(drag && drag.mode==='pinch' && Object.keys(pts).length>0) return;
+        if(drag){ drag=null; preview(); scheduleSave(); }
+      });
     });
   }
 
@@ -376,8 +453,37 @@
       a.y=Math.max(0, Math.min(page.h-vh, a.y));
     });
   }
+  var TXC=['#111111','#0d9488','#b91c1c','#1d4ed8','#e8971b'];
+  function txAct(k){
+    var el=$('lyTxText');
+    if(k==='today'){
+      var d=new Date();
+      var mm=('0'+(d.getMonth()+1)).slice(-2), dd=('0'+d.getDate()).slice(-2);
+      if(el){ el.value=bn(dd)+'/'+bn(mm)+'/'+bn(d.getFullYear()); }
+      return;
+    }
+    var a=lyItems()[LY.sel];
+    if(k==='bold'){ if(a&&a.type==='text'){ a.bold=!a.bold; preview(); scheduleSave(); } return; }
+    if(k==='color'){
+      if(!a||a.type!=='text'){ toast('আগে লেখাটা বাছুন'); return; }
+      var i=TXC.indexOf(a.color); a.color=TXC[(i+1)%TXC.length];
+      preview(); scheduleSave(); return;
+    }
+    var t=(el&&el.value||'').trim();
+    if(!t){ toast('আগে লেখাটা লিখুন'); return; }
+    var size=+$('lyTxSize').value||8, page=lyPage();
+    if(k==='edit' && a && a.type==='text'){
+      a.text=t; a.size=size; a.h=Math.max(3,size*1.45); a.w=page.w-20; a.x=10;
+      preview(); scheduleSave(); toast('লেখা বদলানো হয়েছে ✓'); return;
+    }
+    var it={type:'text', text:t, size:size, color:'#111111', bold:false,
+            w:page.w-20, h:Math.max(3,size*1.45), x:10, y:10, rot:0};
+    page.items.push(it); LY.sel=page.items.length-1;
+    preview(); scheduleSave(); toast('লেখা বসেছে ✓ — টেনে জায়গা ঠিক করুন');
+  }
   function act(k){
     var page=lyPage();
+    if(k==='pdf'){ pdfAll(); return; }
     if(k==='close'){ close(); return; }
     if(k==='add'){ $('lyFile').click(); return; }
     if(k==='print'){ printAll(); return; }
@@ -406,8 +512,11 @@
     if(k==='rotl'||k==='rotr') a.rot=(a.rot+(k==='rotr'?90:270))%360;
     if(k==='big'||k==='small'){
       var f=(k==='big')?1.12:0.89, cx=a.x+a.w/2, cy=a.y+a.h/2;
-      var w=Math.max(5, Math.min(page.w, a.w*f));
-      a.h=w*(a.h/a.w); a.w=w; a.x=cx-a.w/2; a.y=cy-a.h/2;
+      if(a.type==='text'){ a.size=Math.max(3, Math.min(40, (a.size||8)*f)); a.h=Math.max(3, a.size*1.45); }
+      else {
+        var w=Math.max(5, Math.min(page.w, a.w*f));
+        a.h=w*(a.h/a.w); a.w=w; a.x=cx-a.w/2; a.y=cy-a.h/2;
+      }
     }
     clampItems(page); preview(); scheduleSave();
   }
@@ -651,7 +760,9 @@
       var pack={v:1, pi:LY.pi, pages:LY.pages.map(function(p){
         return {w:p.w, h:p.h, items:p.items.map(function(it){
           return {d:it.data||'', t:it.thumb||'', fx0:it.fx0, fy0:it.fy0, fw:it.fw, fh:it.fh,
-                  x:it.x, y:it.y, w:it.w, h:it.h, rot:it.rot||0};
+                  x:it.x, y:it.y, w:it.w, h:it.h, rot:it.rot||0,
+                  ty:it.type||'img', tx:it.text||'', sz:it.size||0,
+                  cl:it.color||'#111111', bd:!!it.bold};
         })};
       })};
       var str=JSON.stringify(pack);
@@ -681,7 +792,9 @@
       p.items.forEach(function(it){
         var o={fx0:it.fx0, fy0:it.fy0, fw:it.fw, fh:it.fh,
                x:it.x, y:it.y, w:it.w, h:it.h, rot:it.rot||0,
-               data:it.d, thumb:it.t, img:null};
+               data:it.d, thumb:it.t, img:null,
+               type:it.ty||'img', text:it.tx||'', size:it.sz||0,
+               color:it.cl||'#111111', bold:!!it.bd};
         items.push(o);
         if(it.d){
           pending++;
@@ -701,10 +814,7 @@
   }
 
   /* ---------- প্রিন্ট ---------- */
-  function printAll(){
-    var any=false;
-    LY.pages.forEach(function(p){ if(p.items.length) any=true; });
-    if(!any){ toast('আগে পেজে ছবি বসান'); return; }
+  function buildSheets(){
     var dpi=300, out=[];
     LY.pages.forEach(function(pg){
       var c=a4canvas(dpi), x=c.getContext('2d'); if(!x) return;
@@ -725,8 +835,14 @@
       x.restore();
       out.push(c);
     });
+    return out;
+  }
+  function printAll(){
+    var any=false;
+    LY.pages.forEach(function(p){ if(p.items.length) any=true; });
+    if(!any){ toast('আগে পেজে কিছু বসান'); return; }
+    var out=buildSheets();
     if(printFn){ printFn(out); return; }
-    /* নিজের প্রিন্ট (যখন হোস্ট প্রিন্ট দেয়নি) */
     var f=$('lyPrintFrame');
     if(!f){ f=D.createElement('iframe'); f.id='lyPrintFrame';
       f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
@@ -748,8 +864,81 @@
     }, 600);
   }
 
+  /* ---------- সব পেজ একসাথে PDF ---------- */
+  function pdfBytes(){
+    var sheets=buildSheets();
+    if(!sheets.length) return null;
+    var enc=function(str){ var u=new Uint8Array(str.length); for(var i=0;i<str.length;i++) u[i]=str.charCodeAt(i)&0xff; return u; };
+    var chunks=[], total=0;
+    function put(u){ chunks.push(u); total+=u.length; }
+    var sheetsN=sheets.length;
+    var objs={}, bins={}, off={};
+    var kids=[];
+    objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
+    sheets.forEach(function(c,i){
+      var pn=3+3*i, cn=4+3*i, im=5+3*i;
+      kids.push(pn+' 0 R');
+      var b64=c.toDataURL('image/jpeg',0.92).split(',')[1];
+      var bin=atob(b64), u=new Uint8Array(bin.length);
+      for(var k=0;k<bin.length;k++) u[k]=bin.charCodeAt(k);
+      bins[im]={w:c.width, h:c.height, data:u};
+      objs[pn]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] '+
+               '/Resources << /XObject << /Im0 '+im+' 0 R >> >> /Contents '+cn+' 0 R >>';
+      var cstr='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+      objs[cn]='<< /Length '+cstr.length+' >>\nstream\n'+cstr+'\nendstream';
+    });
+    objs[2]='<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+sheetsN+' >>';
+    var maxObj=1;
+    Object.keys(objs).forEach(function(k){ maxObj=Math.max(maxObj, +k); });
+    Object.keys(bins).forEach(function(k){ maxObj=Math.max(maxObj, +k); });
+
+    put(enc('%PDF-1.4\n'));
+    for(var n=1;n<=maxObj;n++){
+      off[n]=total;
+      if(objs[n]){
+        put(enc(n+' 0 obj\n'+objs[n]+'\nendobj\n'));
+      } else if(bins[n]){
+        var img=bins[n];
+        put(enc(n+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+img.w+' /Height '+img.h+
+          ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.data.length+' >>\nstream\n'));
+        put(img.data);
+        put(enc('\nendstream\nendobj\n'));
+      } else {
+        put(enc(n+' 0 obj\n<< >>\nendobj\n'));
+      }
+    }
+    var xref=total;
+    var pad=function(v){ v=String(v); while(v.length<10) v='0'+v; return v; };
+    var x='xref\n0 '+(maxObj+1)+'\n0000000000 65535 f \n';
+    for(var m=1;m<=maxObj;m++) x+=pad(off[m])+' 00000 n \n';
+    x+='trailer\n<< /Size '+(maxObj+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+    put(enc(x));
+    var all=new Uint8Array(total), pos=0;
+    chunks.forEach(function(u){ all.set(u,pos); pos+=u.length; });
+    return all;
+  }
+  function pdfAll(){
+    var any=false;
+    LY.pages.forEach(function(p){ if(p.items.length) any=true; });
+    if(!any){ toast('আগে পেজে কিছু বসান'); return; }
+    var bytes=pdfBytes();
+    if(!bytes){ toast('PDF বানানো যায়নি'); return; }
+    var blob=new Blob([bytes], {type:'application/pdf'});
+    var url=URL.createObjectURL(blob);
+    var a=D.createElement('a');
+    a.href=url; a.download='পেজ-সাজানো.pdf';
+    D.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); if(a.parentNode) a.parentNode.removeChild(a); }, 3000);
+    toast('PDF নামছে — '+bn(LY.pages.length)+' পাতা ✓');
+  }
+
   /* ---------- সব বাঁধন ---------- */
   function bindAll(host){
+    Array.prototype.forEach.call(host.querySelectorAll('[data-lyt]'), function(b){
+      if(b.getAttribute('data-bound')==='1') return;
+      b.setAttribute('data-bound','1');
+      b.addEventListener('click', function(){ txAct(b.getAttribute('data-lyt')); });
+    });
     Array.prototype.forEach.call(host.querySelectorAll('[data-ly]'), function(b){
       if(b.getAttribute('data-bound')==='1') return;
       b.setAttribute('data-bound','1');
@@ -765,6 +954,8 @@
     save:function(){ doSave(true); }, restore:function(){ restore(true); },
     hasSave:function(){ try{ return !!localStorage.getItem(DKEY); }catch(e){ return false; } },
     state:function(){ return {pages:LY.pages.length, items:LY.pages.map(function(p){return p.items.length;})}; },
+    pdfBase64:function(){ var b=pdfBytes(); if(!b) return '';
+      var s2=''; for(var i=0;i<b.length;i++) s2+=String.fromCharCode(b[i]); return btoa(s2); },
     geo:function(){ var p=lyPage(); return {w:p.w, h:p.h, pi:LY.pi, sel:LY.sel,
       items:p.items.map(function(a){ return {x:a.x,y:a.y,w:a.w,h:a.h,rot:a.rot||0}; }) }; }
   };
