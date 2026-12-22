@@ -291,6 +291,14 @@ nav.tabs button.on .ico{transform:scale(1.14)}
       ছবি বাছুন → মাপ ঠিক করুন → A4-তে প্রিন্ট। সব কাজ ফোনেই হয়, ইন্টারনেট লাগে না।
     </div>
     <div class="card">
+      <h3 style="font-size:16px">📤 ছবি নেওয়ার ২টা পথ</h3>
+      <div class="help">
+        <b>১) নিজের ছবি</b> — পিসি বা ফোনে রাখা ছবি: নিচের যেকোনো টুল খুলে <b>“ছবি বাছুন”</b> চাপলেই গ্যালারি/ফাইল খুলবে, সেখান থেকে বেছে নিন।<br><br>
+        <b>২) কাস্টমারের পাঠানো ছবি</b> — ওগুলো আপনার Drive-এ আছে। নিচের বোতামে চাপলে কাজ-অনুযায়ী তালিকা আসবে → <b>ফাইল খুলুন</b> → নামিয়ে (Download) নিন → তারপর একই টুলে <b>“ছবি বাছুন”</b> দিয়ে সেটা বেছে নিন।
+      </div>
+      <button class="btn btn-out" style="width:100%;margin-top:10px" id="photoInBtn">📥 কাস্টমারের পাঠানো ফাইল দেখুন</button>
+    </div>
+    <div class="card">
       <h3 style="font-size:16px">📸 পাসপোর্ট ও স্ট্যাম্প ছবি</h3>
       <div class="help">একটা ছবি থেকে A4 পাতায় ৪/৬/৮/১২ কপি সাজিয়ে প্রিন্ট-রেডি শিট।</div>
       <button class="btn btn-main" style="width:100%;margin-top:10px" data-tool="passport">খুলুন</button>
@@ -395,6 +403,14 @@ nav.tabs button.on .ico{transform:scale(1.14)}
 
   <!-- সেটিং -->
   <section class="view" id="v-set">
+    <div class="card">
+      <h3 style="font-size:16px;margin-bottom:4px">🧾 সিভি — ফ্রি না টাকা?</h3>
+      <div class="help">কাস্টমার QR স্ক্যান করে নিজেই সিভি বানায়। এখন অবস্থা: <b id="cvStateText">ফ্রি</b>. নিচের বোতামে চাপলে সাথে সাথে বদলে যাবে — কোড বদলাতে হবে না, নতুন করে Deploy-ও লাগবে না।</div>
+      <div class="row2" style="margin-top:9px">
+        <button class="btn btn-main btn-sm" id="cvFreeOn">🆓 ফ্রি করে দিন</button>
+        <button class="btn btn-amber btn-sm" id="cvFreeOff">💰 ১০০ টাকা করুন</button>
+      </div>
+    </div>
     <div class="card">
       <h3 style="font-size:16px;margin-bottom:4px">🎨 দোকানের লোগো</h3>
       <div class="help">নিজের ছবি দিলে সেটাই লোগো হয়ে যাবে — হেডার, রশিদ, পোস্টার আর অনলাইন পাতায় বসবে।</div>
@@ -3382,6 +3398,7 @@ function showJobView(id, presetMsg){
       '<button class="btn btn-out">🖨️ রশিদ প্রিন্ট</button>'+
     '</div>'+
     (statusUrl(j.token)? '<div class="note green" style="margin-top:12px">🔗 কাস্টমার এই কাজের অবস্থা অনলাইনে দেখতে পারবে। রশিদের QR স্ক্যান করলেই হবে।</div>':'')+
+    (apiUrl()? '<a class="btn btn-out" style="width:100%;margin-top:9px;text-decoration:none;text-align:center;display:block" target="_blank" rel="noopener" href="'+esc(apiUrl()+'?files='+encodeURIComponent(db.settings.adminPin||'7513')+'&q='+encodeURIComponent(j.name||''))+'">📎 কাস্টমারের পাঠানো ফাইল</a>' : '')+
     '<button class="btn btn-ghost" style="width:100%;margin-top:9px" id="jvEdit">✏️ কাজ সম্পাদনা</button>'+
     '<button class="btn btn-red btn-sm" style="width:100%;margin-top:9px" id="jvDel">🗑️ কাজটা মুছে ফেলুন</button>'+
     '<button class="btn btn-ghost" style="width:100%;margin-top:9px" id="jvClose">বন্ধ করুন</button>';
@@ -4162,7 +4179,7 @@ function saveArch(){
 }
 
 /* ---------- wiring ---------- */
-function renderAll(){ renderHeader(); renderJobs(); renderRates(); renderKhata(); renderQR(); renderSettings(); }
+function renderAll(){ renderHeader(); renderJobs(); renderRates(); renderKhata(); renderQR(); renderSettings(); renderCvState(); }
 
 document.addEventListener('click', function(e){
   var t=e.target.closest ? e.target.closest('[data-act],[data-close],[data-svc],[data-q],[data-x],[data-rx],[data-v],[data-f],[data-tool],[data-ppc],[data-idc]') : null;
@@ -4254,6 +4271,23 @@ $('saveMsg').onclick=saveSettings;
 $('printPosterBtn').onclick=printPoster;
 $('printOneBtn').onclick=printOnePoster;
 $('printPosterBtn2').onclick=printPoster;
+$('photoInBtn').onclick=function(){
+  if(!apiUrl()){ toast('আগে সেটিংসে Apps Script লিংক দিন'); return; }
+  window.open(apiUrl()+'?files='+encodeURIComponent(db.settings.adminPin||'7513'),'_blank');
+};
+$('cvFreeOn').onclick=function(){ cvToggle(true); };
+$('cvFreeOff').onclick=function(){ cvToggle(false); };
+function cvToggle(free){
+  if(!apiUrl()){ toast('আগে সেটিংসে Apps Script লিংক দিন'); return; }
+  var u=apiUrl()+'?cvfree='+(free?'on':'off')+'&pin='+encodeURIComponent(db.settings.adminPin||'7513');
+  window.open(u,'_blank');
+  db.settings.cvFree=free; save(); renderCvState();
+  toast(free? 'সিভি ফ্রি করা হয়েছে ✓' : 'সিভি ১০০ টাকা করা হয়েছে ✓');
+}
+function renderCvState(){
+  var el=$('cvStateText'); if(!el) return;
+  el.textContent = (db.settings.cvFree===false)? '১০০ টাকা' : 'ফ্রি';
+}
 $('waInBtn').onclick=function(){
   if(!apiUrl()){ toast('আগে সেটিংসে Apps Script লিংক দিন'); return; }
   window.open(apiUrl()+'?wa='+encodeURIComponent(db.settings.adminPin||'2024'),'_blank');
