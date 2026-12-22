@@ -1,6 +1,6 @@
 /* দোকানসাথী — অফলাইন ক্যাশ (network-first) */
-var CACHE = 'dokansathi-v12';
-var FILES = ['./', './index.html', './cv.html', './desktop.html', './manifest.json',
+var CACHE = 'dokansathi-v13';
+var FILES = ['./', './index.html', './cv.html', './desktop.html', './layout.js', './manifest.json',
              './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
