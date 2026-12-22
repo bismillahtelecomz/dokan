@@ -167,6 +167,10 @@ label.fl{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:
 .kh-acts .d{background:var(--red-lt);color:var(--red)}
 .kh-files{font-size:12px;color:#0b6b3a;background:#f2faf5;border-radius:9px;padding:8px 10px;margin-top:8px;line-height:1.6;word-break:break-word}
 .kh-empty{text-align:center;color:var(--muted);padding:26px 12px;font-size:13.5px;line-height:1.7}
+.fxbox{margin-top:12px;border:1.5px solid var(--line);border-radius:12px;background:#fbfdfc;padding:0 11px 11px}
+.fxbox>summary{padding:11px 0;font-weight:800;font-size:13.5px;color:var(--brand-dk);cursor:pointer;list-style:none}
+.fxbox>summary::-webkit-details-marker{display:none}
+.fxbox input[type=range]{margin:2px 0 6px}
 .empty{text-align:center;padding:42px 18px;color:var(--muted)}
 .empty .big{font-size:44px;margin-bottom:8px}
 .note{background:var(--amber-lt);border-radius:12px;padding:11px 13px;font-size:13px;color:#7a5406;line-height:1.6}
@@ -567,6 +571,7 @@ nav.tabs button.on .ico{transform:scale(1.14)}
     <input type="range" id="ppY" min="-50" max="50" value="0" style="width:100%;accent-color:#db2777" />
     <label class="fl">ডানে–বাঁয়ে</label>
     <input type="range" id="ppX" min="-50" max="50" value="0" style="width:100%;accent-color:#2563eb" />
+    <div id="fxPanelPP"></div>
     <div class="pv-wrap"><img id="ppPrev" alt="preview" /></div>
     <div class="row2" style="margin-top:14px">
       <button class="btn btn-ghost" data-close="1">বন্ধ</button>
@@ -592,6 +597,7 @@ nav.tabs button.on .ico{transform:scale(1.14)}
       <button class="chip" data-idc="2">২ সেট</button>
       <button class="chip" data-idc="3">৩ সেট</button>
     </div>
+    <div id="fxPanelID"></div>
     <div class="pv-wrap"><img id="idPrev" alt="preview" /></div>
     <div class="row2" style="margin-top:14px">
       <button class="btn btn-ghost" data-close="1">বন্ধ</button>
@@ -614,6 +620,7 @@ nav.tabs button.on .ico{transform:scale(1.14)}
       <option value="contain">পুরো কাগজটা দেখা যাবে (সাদা জায়গা থাকবে)</option>
       <option value="fill">পাতা ভরে বসাবে (কিছু কাটা যেতে পারে)</option>
     </select>
+    <div id="fxPanelDoc"></div>
     <div class="pv-wrap"><img id="docPrev" alt="preview" /></div>
     <div class="row2" style="margin-top:14px">
       <button class="btn btn-ghost" data-close="1">বন্ধ</button>
@@ -3734,7 +3741,7 @@ function makeBannerPng(){
 
 
 /* ---------- ছবি ও প্রিন্ট টুল ---------- */
-var PP={img:null,w:35,h:45,count:4,gap:4,zoom:1,x:0,y:0};
+var PP={img:null,w:35,h:45,count:4,gap:4,zoom:1,x:0,y:0,guide:false};
 var ID={front:null,back:null,sets:1};
 var DOC={imgs:[]};
 
@@ -3772,6 +3779,233 @@ function cutLines(x,rects,dpi){
   rects.forEach(function(r){ x.strokeRect(r[0],r[1],r[2],r[3]); });
   x.setLineDash([]);
 }
+
+/* ================= ছবি ঠিক করার ইঞ্জিন =================
+   উজ্জ্বলতা · কনট্রাস্ট · শার্প (স্পষ্টতা) · ব্যাকগ্রাউন্ড এক রঙ
+   ========================================================= */
+var FX={bright:100,contrast:100,sharp:0,bg:'',tol:75};
+var FX_DEF={bright:100,contrast:100,sharp:0,bg:'',tol:75};
+var FX_COV=0; /* শেষ বার কতটা অংশ ব্যাকগ্রাউন্ড হিসেবে ধরা পড়েছে */
+function fxKey_(maxPx){ return FX.bright+'|'+FX.contrast+'|'+FX.sharp+'|'+FX.bg+'|'+FX.tol+'|'+(maxPx||0); }
+function fxHex_(c){ return {r:parseInt(c.substr(1,2),16), g:parseInt(c.substr(3,2),16), b:parseInt(c.substr(5,2),16)}; }
+function fxBgColor_(){
+  if(FX.bg==='white') return '#ffffff';
+  if(FX.bg==='blue')  return '#d8e9ff';
+  if(FX.bg==='grey')  return '#efefef';
+  if(FX.bg==='skin')  return '#f7ece2';
+  return '';
+}
+function fxApply(img, maxPx){
+  if(!img) return null;
+  maxPx = maxPx || 1400;
+  var key=fxKey_(maxPx);
+  if(img.__fx && img.__fx.key===key) return img.__fx.canvas;
+  var w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+  if(!w||!h) return img;
+  var k=Math.min(1, maxPx/Math.max(w,h));
+  var cw=Math.max(1,Math.round(w*k)), ch=Math.max(1,Math.round(h*k));
+  var cv=document.createElement('canvas'); cv.width=cw; cv.height=ch;
+  var cx=cv.getContext('2d'); if(!cx) return img;
+  cx.drawImage(img,0,0,cw,ch);
+  var needBg=!!FX.bg, needBC=(+FX.bright!==100||+FX.contrast!==100), needSh=(+FX.sharp>0);
+  if(!needBg && !needBC && !needSh){ img.__fx={key:key,canvas:cv}; return cv; }
+  var im;
+  try{ im=cx.getImageData(0,0,cw,ch); }catch(e){ img.__fx={key:key,canvas:cv}; return cv; }
+  var d=im.data, n=cw*ch, i, o, q;
+  FX_COV = needBg ? fxMask_(d,cw,ch,fxHex_(fxBgColor_()), +FX.tol||75) : 0;
+  if(needBC){
+    var br=(+FX.bright||100)/100, ct=(+FX.contrast||100)/100;
+    for(i=0;i<n;i++){
+      o=i*4;
+      for(q=0;q<3;q++){ var v=d[o+q]*br; v=(v-128)*ct+128; d[o+q]= v<0?0:(v>255?255:v); }
+    }
+  }
+  if(needSh) fxSharpen_(d,cw,ch,Math.min(1,(+FX.sharp)/100));
+  cx.putImageData(im,0,0);
+  img.__fx={key:key,canvas:cv};
+  return cv;
+}
+/* কিনারা থেকে ছড়িয়ে ব্যাকগ্রাউন্ড মুছে দেয়
+   ধাপ ১: কিনারার রঙগুলো কয়েকটা গ্রুপে ভাগ (কে-মিন্স, ৬টা রং)
+   ধাপ ২: কোন পিক্সেল ব্যাকগ্রাউন্ড-রঙের কাছাকাছি → সেটা বাছাই
+   ধাপ ৩: শুধু কিনারার সাথে জুড়ে থাকা অংশটুকু মোছা (ভেতরের একই রং থাকে)
+   ধাপ ৪: ত্বকের রং (মুখ, হাত) কখনো মোছে না                       */
+function fxSkin_(r,g,b){
+  if(Math.max(r,g,b)<70) return true;                 /* কালো চুল, চোখ, গাঢ় কাপড় */
+  return (r>95 && g>40 && b>25 && (r-g)>10 && (r-b)>18 &&
+          (Math.max(r,g,b)-Math.min(r,g,b))>10 && (r-b)<120);
+}
+function fxMask_(d,w,h,rgb,tol){
+  var n=w*h, i, x, y, k, q;
+  var K=6, sx=[], sy=[], sz=[], cnt=[], j;
+  var step=Math.max(1, Math.floor((2*w+2*h)/360));
+  var samples=[];
+  for(x=0;x<w;x+=step){ samples.push(x); samples.push((h-1)*w+x); }
+  for(y=0;y<h;y+=step){ samples.push(y*w); samples.push(y*w+w-1); }
+  if(samples.length<K+2) samples.push(0);
+  // শুরু: সমান ভাগে নমুনা
+  for(k=0;k<K;k++){
+    var si=samples[Math.floor(k*samples.length/K)];
+    sx.push(d[si*4]); sy.push(d[si*4+1]); sz.push(d[si*4+2]); cnt.push(0);
+  }
+  for(var it=0; it<9; it++){
+    var nx=[], ny=[], nz=[], nc=[];
+    for(k=0;k<K;k++){ nx.push(0); ny.push(0); nz.push(0); nc.push(0); }
+    for(j=0;j<samples.length;j++){
+      var si2=samples[j], pr=d[si2*4], pg=d[si2*4+1], pb=d[si2*4+2], best=0, bd=1e18;
+      for(k=0;k<K;k++){
+        var dr=pr-sx[k], dg=pg-sy[k], db=pb-sz[k], dd=dr*dr+dg*dg+db*db;
+        if(dd<bd){ bd=dd; best=k; }
+      }
+      nx[best]+=pr; ny[best]+=pg; nz[best]+=pb; nc[best]++;
+    }
+    for(k=0;k<K;k++){
+      if(nc[k]){ sx[k]=nx[k]/nc[k]; sy[k]=ny[k]/nc[k]; sz[k]=nz[k]/nc[k]; }
+    }
+  }
+  var t2=tol*tol*3;
+  var cand=new Uint8Array(n);
+  for(i=0;i<n;i++){
+    var ci=i*4, r=d[ci], g=d[ci+1], b=d[ci+2];
+    if(fxSkin_(r,g,b)) continue;
+    for(k=0;k<K;k++){
+      var r3=r-sx[k], g3=g-sy[k], b3=b-sz[k];
+      if(r3*r3+g3*g3+b3*b3<=t2){ cand[i]=1; break; }
+    }
+  }
+  var mark=new Uint8Array(n), st=new Int32Array(n), sp=0;
+  function seed(i2){ if(cand[i2] && !mark[i2]){ mark[i2]=1; st[sp++]=i2; } }
+  for(x=0;x<w;x++){ seed(x); seed((h-1)*w+x); }
+  for(y=0;y<h;y++){ seed(y*w); seed(y*w+w-1); }
+  while(sp>0){
+    i=st[--sp];
+    var px=i%w, py=(i-px)/w;
+    if(px>0   && cand[i-1] && !mark[i-1]){ mark[i-1]=1; st[sp++]=i-1; }
+    if(px<w-1 && cand[i+1] && !mark[i+1]){ mark[i+1]=1; st[sp++]=i+1; }
+    if(py>0   && cand[i-w] && !mark[i-w]){ mark[i-w]=1; st[sp++]=i-w; }
+    if(py<h-1 && cand[i+w] && !mark[i+w]){ mark[i+w]=1; st[sp++]=i+w; }
+  }
+  /* ধাপ ৫: কিনারার সবুজ আভা (ফ্রিঞ্জ) মুছতে ২ পিক্সেল বাইরে বাড়ানো */
+  for(var it2=0; it2<2; it2++){
+    var add=[];
+    for(i=0;i<n;i++){
+      if(!mark[i]) continue;
+      var px0=i%w, py0=(i-px0)/w;
+      if(px0>0   && !mark[i-1] && !fxSkin_(d[(i-1)*4],d[(i-1)*4+1],d[(i-1)*4+2])) add.push(i-1);
+      if(px0<w-1 && !mark[i+1] && !fxSkin_(d[(i+1)*4],d[(i+1)*4+1],d[(i+1)*4+2])) add.push(i+1);
+      if(py0>0   && !mark[i-w] && !fxSkin_(d[(i-w)*4],d[(i-w)*4+1],d[(i-w)*4+2])) add.push(i-w);
+      if(py0<h-1 && !mark[i+w] && !fxSkin_(d[(i+w)*4],d[(i+w)*4+1],d[(i+w)*4+2])) add.push(i+w);
+    }
+    for(var a2=0;a2<add.length;a2++) mark[add[a2]]=1;
+  }
+  var hit=0;
+  for(i=0;i<n;i++) if(mark[i]) hit++;
+  var cov=hit/n;
+  if(rgb && cov<=0.58){
+    for(i=0;i<n;i++){
+      if(mark[i]){ d[i*4]=rgb.r; d[i*4+1]=rgb.g; d[i*4+2]=rgb.b; d[i*4+3]=255; }
+    }
+  }
+  return cov;
+}
+function fxSharpen_(d,w,h,amt){
+  var src=new Uint8ClampedArray(d), a=amt*0.9, q;
+  for(var y=1;y<h-1;y++){
+    for(var x=1;x<w-1;x++){
+      var i=(y*w+x)*4;
+      for(q=0;q<3;q++){
+        var v=src[i+q]*(1+4*a)-a*(src[i-4+q]+src[i+4+q]+src[i-w*4+q]+src[i+w*4+q]);
+        d[i+q]= v<0?0:(v>255?255:v);
+      }
+    }
+  }
+}
+/* প্রিভিউতে মুখ বসানোর গাইড */
+function drawGuide_(x,px,py,pw,ph){
+  /* মুখ বসানোর সহায়ক রেখা — শুধু দেখার জন্য, প্রিন্টে যায় না */
+  var cx2=px+pw/2, ey=py+ph*0.42, rx=pw*0.30, ry=ph*0.32;
+  function strokeAll(col,wid,dash){
+    x.strokeStyle=col; x.lineWidth=wid; x.setLineDash(dash||[]);
+    x.beginPath(); x.ellipse(cx2, ey, rx, ry, 0, 0, Math.PI*2); x.stroke();
+    x.beginPath(); x.moveTo(px, py+ph*0.34); x.lineTo(px+pw, py+ph*0.34); x.stroke();
+    x.beginPath();
+    x.moveTo(px+pw*0.10, py+ph);
+    x.quadraticCurveTo(cx2, py+ph*0.70, px+pw*0.90, py+ph);
+    x.stroke();
+  }
+  x.save();
+  x.setLineDash([]);
+  strokeAll('rgba(255,255,255,.85)', Math.max(2,pw*0.022));
+  strokeAll('rgba(224,40,40,.95)', Math.max(1,pw*0.010), [Math.max(3,pw*0.035), Math.max(3,pw*0.030)]);
+  /* চোখের মাঝে ছোট ক্রস */
+  x.setLineDash([]); x.strokeStyle='rgba(224,40,40,1)'; x.lineWidth=Math.max(1,pw*0.012);
+  var s2=Math.max(2,pw*0.035);
+  x.beginPath(); x.moveTo(cx2-s2,py+ph*0.34); x.lineTo(cx2+s2,py+ph*0.34);
+  x.moveTo(cx2,py+ph*0.34-s2); x.lineTo(cx2,py+ph*0.34+s2); x.stroke();
+  x.restore();
+}
+
+/* ---------- ছবি ঠিক করার প্যানেল (৩ জায়গায় বসে) ---------- */
+var FX_HTML = ''+
+ '<details class="fxbox">'+
+  '<summary>🎛️ ছবি ঠিক করুন — উজ্জ্বলতা · কনট্রাস্ট · ব্যাকগ্রাউন্ড</summary>'+
+  '<label class="fl">উজ্জ্বলতা</label><input type="range" data-fx="bright" min="60" max="160" value="100" style="width:100%;accent-color:#0d9488">'+
+  '<label class="fl">কনট্রাস্ট</label><input type="range" data-fx="contrast" min="60" max="160" value="100" style="width:100%;accent-color:#2563eb">'+
+  '<label class="fl">স্পষ্টতা (শার্প)</label><input type="range" data-fx="sharp" min="0" max="100" value="0" style="width:100%;accent-color:#7c3aed">'+
+  '<label class="fl">ব্যাকগ্রাউন্ড</label>'+
+  '<select class="inp" data-fx="bg">'+
+    '<option value="">আসল ছবি (যেমন আছে)</option>'+
+    '<option value="white">সাদা</option>'+
+    '<option value="blue">হালকা নীল</option>'+
+    '<option value="grey">হালকা ধূসর</option>'+
+    '<option value="skin">হালকা ক্রিম</option>'+
+  '</select>'+
+  '<label class="fl">ব্যাকগ্রাউন্ড মোছার মাত্রা</label><input type="range" data-fx="tol" min="20" max="120" value="75" style="width:100%;accent-color:#e8971b">'+
+  '<div class="help" style="margin-top:4px">ব্যাকগ্রাউন্ড এক রঙের হলে (দেয়াল/পর্দা) ভালো কাজ করে। মাত্রা বাড়ালে বেশি মোছে।</div>'+
+  '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:700;font-size:13.5px">'+
+    '<input type="checkbox" data-fx="guide" style="width:auto"> মুখ বসানোর গাইড লাইন দেখান (শুধু প্রিভিউতে)</label>'+
+  '<div class="help" data-fxnote style="margin-top:4px;color:#b45309;font-weight:700"></div>'+
+  '<button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px" data-fxreset="1">↺ এই সেটিং রিসেট</button>'+
+ '</details>';
+function fxMountPanels(){
+  ['fxPanelPP','fxPanelID','fxPanelDoc'].forEach(function(id){
+    var el=$(id); if(el) el.innerHTML=FX_HTML;
+  });
+  fxSync();
+}
+function fxSync(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-fx]'), function(el){
+    var k=el.getAttribute('data-fx');
+    if(k==='guide'){ el.checked=!!PP.guide; return; }
+    if(el.value!==String(FX[k])) el.value=FX[k];
+  });
+}
+function fxRepaint(){
+  if($('sheetPassport')&&$('sheetPassport').classList.contains('on')&&PP.img)
+    schedulePreview(function(){ previewInto(buildPassport(96),'ppPrev'); });
+  if($('sheetIdcard')&&$('sheetIdcard').classList.contains('on')&&(ID.front||ID.back))
+    schedulePreview(function(){ previewInto(buildIdcard(96),'idPrev'); });
+  if($('sheetDoc')&&$('sheetDoc').classList.contains('on')&&DOC.imgs.length)
+    schedulePreview(function(){ previewInto(buildDoc(96,0),'docPrev'); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-fxnote]'), function(el){
+    el.textContent = (FX_COV>0.58) ? '⚠️ ছবির বড় অংশ ব্যাকগ্রাউন্ড বলে মনে হচ্ছে — ভুলে মুখ মুছে যেতে পারে, তাই মোছা হয়নি। মাত্রা কমিয়ে আবার দেখুন।' : '';
+  });
+}
+function fxChanged(e){
+  var t=e.target;
+  if(!t||!t.hasAttribute||!(t.hasAttribute('data-fx')||t.hasAttribute('data-fxreset'))) return;
+  if(t.hasAttribute('data-fxreset')){
+    FX={bright:100,contrast:100,sharp:0,bg:'',tol:75};
+    PP.guide=false;
+    fxSync(); fxRepaint(); toast('ছবির সেটিং রিসেট ✓'); return;
+  }
+  var k=t.getAttribute('data-fx');
+  if(k==='guide'){ PP.guide=!!t.checked; }
+  else if(k==='bg'){ FX.bg=t.value; }
+  else { FX[k]=+t.value; }
+  fxSync(); fxRepaint();
+}
+
 function buildPassport(dpi){
   var c=a4canvas(dpi); if(!c) return null;
   if(!PP.img) return c;
@@ -3789,7 +4023,8 @@ function buildPassport(dpi){
   for(i=0;i<PP.count;i++){
     r=Math.floor(i/cols); col=i%cols;
     var px=sx+col*(pw+gap), py=sy+r*(ph+gap);
-    drawCover(x,PP.img,px,py,pw,ph,PP.zoom,PP.x,PP.y);
+    drawCover(x, fxApply(PP.img, dpi<=96?900:1800), px,py,pw,ph,PP.zoom,PP.x,PP.y);
+    if(dpi<=96 && PP.guide) drawGuide_(x,px,py,pw,ph);
     rects.push([px,py,pw,ph]);
   }
   cutLines(x,rects,dpi);
@@ -3801,7 +4036,8 @@ function buildIdcard(dpi){
   var x=c.getContext('2d');
   var cw=mmpx(85.6,dpi), ch=mmpx(54,dpi), gap=mmpx(6,dpi), edge=mmpx(12,dpi);
   var seq=[], i;
-  for(i=0;i<ID.sets;i++){ seq.push(ID.front||ID.back); seq.push(ID.back||ID.front); }
+  var fF=fxApply(ID.front, dpi<=96?900:1800), fB=fxApply(ID.back, dpi<=96?900:1800);
+  for(i=0;i<ID.sets;i++){ seq.push(fF||fB); seq.push(fB||fF); }
   var cols=2, rows=Math.ceil(seq.length/cols);
   var totalW=cols*cw+gap, totalH=rows*ch+(rows-1)*gap;
   if(totalW > c.width-2*edge){
@@ -3821,8 +4057,9 @@ function buildIdcard(dpi){
 }
 function buildDoc(dpi,idx){
   var c=a4canvas(dpi); if(!c) return null;
-  var img=DOC.imgs[idx];
-  if(!img) return c;
+  var raw=DOC.imgs[idx];
+  if(!raw) return c;
+  var img=fxApply(raw, dpi<=96?900:1800);
   var x=c.getContext('2d');
   var m=mmpx(10,dpi), mw=c.width-2*m, mh=c.height-2*m;
   var fit=$('docFit').value;
@@ -4271,6 +4508,8 @@ $('saveMsg').onclick=saveSettings;
 $('printPosterBtn').onclick=printPoster;
 $('printOneBtn').onclick=printOnePoster;
 $('printPosterBtn2').onclick=printPoster;
+fxMountPanels();
+['input','change'].forEach(function(ev){ document.addEventListener(ev, fxChanged); });
 $('photoInBtn').onclick=function(){
   if(!apiUrl()){ toast('আগে সেটিংসে Apps Script লিংক দিন'); return; }
   window.open(apiUrl()+'?files='+encodeURIComponent(db.settings.adminPin||'7513'),'_blank');
