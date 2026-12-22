@@ -10,7 +10,7 @@
   var LY={pages:[{w:210,h:297,items:[]}], pi:0, sel:-1, q:[]};
   var CR={img:null, x:0, y:0, w:0, h:0, k:1, size:{w:35,h:45}, drag:null};
   var mounted=false, overlay=null, hosted=false, closer=null, toastFn=null, printFn=null;
-  var saveTimer=null, DKEY='dokan_layout_v1';
+  var saveTimer=null, DKEY='dokan_layout_v2', OLDKEY='dokan_layout_v1';
 
 
   /* ---------- নিজের স্টাইল (দুই জায়গাতেই একই) ---------- */
@@ -66,6 +66,8 @@
 .lythumbs img.on{border-color:#0d9488}
 .lyhelp{font-size:12.5px;color:#5b6f6b;line-height:1.6;margin-top:8px}
 .lysaveinfo{font-size:12.5px;font-weight:700;color:#0d9488;margin-top:8px;min-height:16px}
+.lychk{display:flex;gap:8px;align-items:center;font-weight:700;font-size:13.5px;margin-top:10px}
+.lychk input{width:auto}
 .lybox{margin-top:12px;border:1px solid #e3eae8;border-radius:12px;padding:8px 10px;background:#fbfcfc}
 .lybox summary{font-weight:800;font-size:13.5px;cursor:pointer}
 .lybox[open]{padding-bottom:12px}
@@ -170,11 +172,17 @@
       '<button class="lybtn amber" data-ly="newpage">➕ নতুন পেজ</button>'+
       '<button class="lybtn ghost" data-ly="delpage">🗑️ পেজ মুছুন</button>'+
     '</div>'+
-    '<div class="lybar">'+
-      '<button class="lybtn ghost" data-ly="save">💾 কাজ সেভ করুন</button>'+
-      '<button class="lybtn ghost" data-ly="restore">📂 সেভ করা খুলুন</button>'+
-      '<button class="lybtn ghost" data-ly="wipe">🗑️ সেভ মুছুন</button>'+
-    '</div>'+
+    '<details class="lybox" id="lySavesBox">'+
+      '<summary>💾 কাজ সেভ / খোলা</summary>'+
+      '<input class="lyinp" id="lySaveName" placeholder="কাজের নাম (যেমন: রফিক-পাসপোর্ট)" style="margin-top:8px" />'+
+      '<div class="lybar">'+
+        '<button class="lybtn main" data-ly="save">💾 এই নামে সেভ</button>'+
+        '<button class="lybtn ghost" data-ly="restore">📂 খুলুন</button>'+
+        '<button class="lybtn ghost" data-ly="wipe">🗑️ মুছুন</button>'+
+      '</div>'+
+      '<label class="lylbl">সেভ করা কাজ</label>'+
+      '<select class="lyinp" id="lySaves"></select>'+
+    '</details>'+
     '<div class="lysaveinfo" id="lySaveInfo"></div>'+
     '<details class="lybox" id="lyTextBox">'+
       '<summary>🔤 লেখা / তারিখ বসান</summary>'+
@@ -189,6 +197,29 @@
       '<div class="lybar">'+
         '<button class="lybtn main" data-lyt="add">এই লেখাটা বসান</button>'+
         '<button class="lybtn ghost" data-lyt="edit">বাছা লেখাটা বদলান</button>'+
+      '</div>'+
+      '<label class="lylbl">লেখাটা কোথায় বসবে</label>'+
+      '<div class="lybar">'+
+        '<button class="lybtn ghost" data-lyt="vtop">⬆ উপরে</button>'+
+        '<button class="lybtn ghost" data-lyt="vmid">↕ মাঝে</button>'+
+        '<button class="lybtn ghost" data-lyt="vbot">⬇ নিচে</button>'+
+      '</div>'+
+      '<div class="lybar">'+
+        '<button class="lybtn ghost" data-lyt="hleft">⬅ বাঁয়ে</button>'+
+        '<button class="lybtn ghost" data-lyt="hmid">⬌ মাঝে</button>'+
+        '<button class="lybtn ghost" data-lyt="hright">➡ ডানে</button>'+
+      '</div>'+
+    '</details>'+
+    '<details class="lybox" id="lyBdBox">'+
+      '<summary>🔲 পেজের বর্ডার</summary>'+
+      '<label class="lychk"><input type="checkbox" id="lyBdOn" /> এই পেজে বর্ডার দেখান</label>'+
+      '<label class="lylbl">দাগের মোটা (মিমি)</label>'+
+      '<input type="range" id="lyBdW" min="0.2" max="3" step="0.1" value="0.6" style="width:100%;accent-color:#0d9488" />'+
+      '<label class="lylbl">ভেতরে ফাঁক (মিমি)</label>'+
+      '<input type="range" id="lyBdM" min="0" max="25" value="10" style="width:100%;accent-color:#2563eb" />'+
+      '<div class="lybar">'+
+        '<button class="lybtn ghost" data-lyt="bdcolor">🎨 রং বদলান</button>'+
+        '<button class="lybtn ghost" data-lyt="bdall">সব পেজে লাগাও</button>'+
       '</div>'+
     '</details>'+
     '<div class="lybar">'+
@@ -245,6 +276,7 @@
   /* ---------- আঁকা ---------- */
   function lyPage(){
     if(!LY.pages.length) LY.pages.push({w:210,h:297,items:[]});
+    LY.pages.forEach(function(p){ if(!p.border) p.border={on:false,w:0.6,m:10,color:'#0d9488'}; });
     if(LY.pi>=LY.pages.length) LY.pi=LY.pages.length-1;
     if(LY.pi<0) LY.pi=0;
     return LY.pages[LY.pi];
@@ -258,11 +290,13 @@
       if(it.type==='text'){
         /* লেখা */
         var fs=Math.max(2, it.size||8)*s;
+        var al=it.align||'center';
+        var ax=(al==='left')? it.x*s : (al==='right'? (it.x+it.w)*s : (it.x+it.w/2)*s);
         ctx.save();
         ctx.font=(it.bold?'800 ':'600 ')+fs+'px "Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif';
         ctx.fillStyle=it.color||'#111111';
-        ctx.textAlign='center'; ctx.textBaseline='middle';
-        try{ ctx.fillText(it.text||'', (it.x+it.w/2)*s, (it.y+it.h/2)*s, (it.w||page.w)*s); }
+        ctx.textAlign=al; ctx.textBaseline='middle';
+        try{ ctx.fillText(it.text||'', ax, (it.y+it.h/2)*s, Math.max(4,(it.w||page.w))*s); }
         catch(e){}
         ctx.restore();
       } else {
@@ -299,6 +333,16 @@
         ctx.restore();
       }
     }
+    /* পেজের বর্ডার */
+    var bd=page.border;
+    if(bd && bd.on){
+      var m=(bd.m||10)*s, lw=Math.max(1,(bd.w||0.6)*s);
+      ctx.save();
+      ctx.strokeStyle=bd.color||'#0d9488';
+      ctx.lineWidth=lw;
+      ctx.strokeRect(m, m, page.w*s-2*m, page.h*s-2*m);
+      ctx.restore();
+    }
   }
   function preview(){
     var cv=$('lyCanvas'); if(!cv) return;
@@ -310,10 +354,37 @@
     x.fillStyle='#ffffff'; x.fillRect(0,0,w,h);
     paint(x,page,S,false);
     x.strokeStyle='#dbe2e0'; x.lineWidth=1; x.strokeRect(0.5,0.5,w-1,h-1);
+    bdSync();
     var t=$('lyPageNo');
     if(t) t.textContent='পেজ '+bn(LY.pi+1)+' / '+bn(LY.pages.length)+
       ' · '+bn(Math.round(page.w))+'×'+bn(Math.round(page.h))+' মিমি · ছবি '+bn(page.items.length)+'টা';
     thumbs();
+  }
+  function bdSync(){
+    var pg=lyPage(), b=pg.border||{on:false,w:0.6,m:10,color:'#0d9488'};
+    if($('lyBdOn')) $('lyBdOn').checked=!!b.on;
+    if($('lyBdW')) $('lyBdW').value=b.w;
+    if($('lyBdM')) $('lyBdM').value=b.m;
+  }
+  function bindBorder(){
+    var on=$('lyBdOn');
+    if(on && !on.getAttribute('data-bind')){
+      on.setAttribute('data-bind','1');
+      on.addEventListener('change', function(){ lyPage().border.on=this.checked; preview(); scheduleSave(); });
+    }
+    ['lyBdW','lyBdM'].forEach(function(id){
+      var el=$(id);
+      if(el && !el.getAttribute('data-bind')){
+        el.setAttribute('data-bind','1');
+        el.addEventListener('input', function(){
+          var b=lyPage().border;
+          b.w=+$('lyBdW').value; b.m=+$('lyBdM').value; b.on=true;
+          if($('lyBdOn')) $('lyBdOn').checked=true;
+          preview();
+        });
+        el.addEventListener('change', function(){ scheduleSave(); });
+      }
+    });
   }
   function thumbs(){
     var box=$('lyThumbs'); if(!box) return;
@@ -456,6 +527,36 @@
   var TXC=['#111111','#0d9488','#b91c1c','#1d4ed8','#e8971b'];
   function txAct(k){
     var el=$('lyTxText');
+    /* ---- বর্ডার ---- */
+    if(k==='bdcolor'||k==='bdall'){
+      var pg=lyPage();
+      if(k==='bdcolor'){
+        var C=['#0d9488','#111111','#b91c1c','#1d4ed8','#e8971b','#7c3aed'];
+        var ci=C.indexOf(pg.border.color);
+        pg.border.color=C[(ci+1)%C.length]; pg.border.on=true;
+      } else {
+        LY.pages.forEach(function(p2){ p2.border={on:pg.border.on, w:pg.border.w, m:pg.border.m, color:pg.border.color}; });
+        toast('সব পেজে বর্ডার লাগানো হয়েছে ✓');
+      }
+      bdSync(); preview(); scheduleSave(); return;
+    }
+    /* ---- লেখার জায়গা ---- */
+    if(k==='vtop'||k==='vmid'||k==='vbot'||k==='hleft'||k==='hmid'||k==='hright'){
+      var a0=lyItems()[LY.sel];
+      if(!a0||a0.type!=='text'){ toast('আগে লেখাটা বাছুন'); return; }
+      var pg2=lyPage();
+      if(k==='vtop') a0.y=6;
+      else if(k==='vbot') a0.y=Math.max(0, pg2.h-a0.h-6);
+      else if(k==='vmid') a0.y=Math.max(0,(pg2.h-a0.h)/2);
+      else {
+        a0.w=Math.max(10, pg2.w-16); a0.x=8;
+        if(k==='hleft') a0.align='left';
+        else if(k==='hright') a0.align='right';
+        else a0.align='center';
+      }
+      if(k==='vtop'||k==='vmid'||k==='vbot'){ a0.w=Math.max(10, pg2.w-16); a0.x=8; }
+      preview(); scheduleSave(); return;
+    }
     if(k==='today'){
       var d=new Date();
       var mm=('0'+(d.getMonth()+1)).slice(-2), dd=('0'+d.getDate()).slice(-2);
@@ -476,8 +577,8 @@
       a.text=t; a.size=size; a.h=Math.max(3,size*1.45); a.w=page.w-20; a.x=10;
       preview(); scheduleSave(); toast('লেখা বদলানো হয়েছে ✓'); return;
     }
-    var it={type:'text', text:t, size:size, color:'#111111', bold:false,
-            w:page.w-20, h:Math.max(3,size*1.45), x:10, y:10, rot:0};
+    var it={type:'text', text:t, size:size, color:'#111111', bold:false, align:'center',
+            w:page.w-16, h:Math.max(3,size*1.45), x:8, y:6, rot:0};
     page.items.push(it); LY.sel=page.items.length-1;
     preview(); scheduleSave(); toast('লেখা বসেছে ✓ — টেনে জায়গা ঠিক করুন');
   }
@@ -489,12 +590,10 @@
     if(k==='print'){ printAll(); return; }
     if(k==='save'){ doSave(true); return; }
     if(k==='restore'){ restore(true); return; }
-    if(k==='wipe'){
-      try{ localStorage.removeItem(DKEY); }catch(e){}
-      info('সেভ মুছে ফেলা হয়েছে'); toast('সেভ মুছে ফেলা হয়েছে'); return;
-    }
+    if(k==='wipe'){ wipeSave(); return; }
     if(k==='newpage'){
-      LY.pages.push({w:page.w, h:page.h, items:[]});
+      LY.pages.push({w:page.w, h:page.h, items:[],
+                     border:{on:page.border.on, w:page.border.w, m:page.border.m, color:page.border.color}});
       LY.pi=LY.pages.length-1; LY.sel=-1; preview(); scheduleSave();
       toast('নতুন পেজ যোগ হয়েছে ✓'); return;
     }
@@ -751,69 +850,140 @@
     if(LY.q.length) cropOpen(LY.q.shift());
   }
 
-  /* ---------- সেভ / খোলা ---------- */
-  function info(msg){
-    var el=$('lySaveInfo'); if(el) el.textContent=msg||'';
+  /* ---------- সেভ / খোলা (একাধিক নামে) ---------- */
+  function info(msg){ var el=$('lySaveInfo'); if(el) el.textContent=msg||''; }
+  function storeAll(){
+    try{ return JSON.parse(localStorage.getItem(DKEY)||'{}')||{}; }catch(e){ return {}; }
   }
-  function doSave(loud){
-    try{
-      var pack={v:1, pi:LY.pi, pages:LY.pages.map(function(p){
-        return {w:p.w, h:p.h, items:p.items.map(function(it){
-          return {d:it.data||'', t:it.thumb||'', fx0:it.fx0, fy0:it.fy0, fw:it.fw, fh:it.fh,
-                  x:it.x, y:it.y, w:it.w, h:it.h, rot:it.rot||0,
-                  ty:it.type||'img', tx:it.text||'', sz:it.size||0,
-                  cl:it.color||'#111111', bd:!!it.bold};
-        })};
+  function storePut(o){
+    try{ localStorage.setItem(DKEY, JSON.stringify(o)); return true; }
+    catch(e){ return false; }
+  }
+  function packNow(){
+    return {v:2, pi:LY.pi, pages:LY.pages.map(function(p){
+      return {w:p.w, h:p.h, bd:p.border||null, items:p.items.map(function(it){
+        return {d:it.data||'', t:it.thumb||'', fx0:it.fx0, fy0:it.fy0, fw:it.fw, fh:it.fh,
+                x:it.x, y:it.y, w:it.w, h:it.h, rot:it.rot||0,
+                ty:it.type||'img', tx:it.text||'', sz:it.size||0,
+                cl:it.color||'#111111', bd:!!it.bold, ag:it.align||'center'};
       })};
-      var str=JSON.stringify(pack);
-      if(str.length>4600000){ toast('অনেক বড় হয়ে গেছে — কিছু ছবি মুছে আবার চেষ্টা করুন'); return; }
-      localStorage.setItem(DKEY, str);
-      var kb=Math.round(str.length/1024);
-      info('💾 সেভ হয়েছে · '+bn(LY.pages.length)+' পাতা · '+bn(kb)+' কেবি');
-      if(loud) toast('কাজ সেভ হয়েছে ✓');
-    }catch(e){
-      info('সেভ করা যায়নি (ফোনের জায়গা কম)');
-      if(loud) toast('সেভ করা যায়নি — ফোনের জায়গা কম');
-    }
+    })};
   }
-  function scheduleSave(){
-    clearTimeout(saveTimer);
-    saveTimer=setTimeout(function(){ doSave(false); }, 1200);
-  }
-  function restore(loud){
-    var str=null;
-    try{ str=localStorage.getItem(DKEY); }catch(e){}
-    if(!str){ if(loud) toast('আগের কোনো সেভ নেই'); return; }
-    var pack; try{ pack=JSON.parse(str); }catch(e){ if(loud) toast('সেভ নষ্ট হয়ে গেছে'); return; }
+  function unpack(pack){
     var pages=[], pending=0;
-    pack.pages.forEach(function(p){
+    (pack.pages||[]).forEach(function(p){
       var items=[];
-      pages.push({w:p.w, h:p.h, items:items});
-      p.items.forEach(function(it){
+      pages.push({w:p.w, h:p.h, border:p.bd||null, items:items});
+      (p.items||[]).forEach(function(it){
         var o={fx0:it.fx0, fy0:it.fy0, fw:it.fw, fh:it.fh,
                x:it.x, y:it.y, w:it.w, h:it.h, rot:it.rot||0,
                data:it.d, thumb:it.t, img:null,
                type:it.ty||'img', text:it.tx||'', size:it.sz||0,
-               color:it.cl||'#111111', bold:!!it.bd};
+               color:it.cl||'#111111', bold:!!it.bd, align:it.ag||'center'};
         items.push(o);
         if(it.d){
           pending++;
           var im=new Image();
-          im.onload=function(){ o.img=im; pending--; if(!pending) preview(); };
+          im.onload=(function(o2){ return function(){ o2.img=im; pending--; if(!pending) preview(); }; })(o);
           im.src=it.d;
         }
       });
     });
-    LY.pages=pages; LY.pi=Math.min(pack.pi||0, pages.length-1); LY.sel=-1;
+    if(!pages.length) pages=[{w:210,h:297,items:[]}];
+    LY.pages=pages;
+    LY.pi=Math.min(Math.max(0,(pack.pi||0)), pages.length-1);
+    LY.sel=-1;
     preview();
-    info('📂 সেভ করা কাজ খোলা হয়েছে');
+  }
+  function savesRefresh(){
+    var sel=$('lySaves'); if(!sel) return;
+    var all=storeAll(), keys=Object.keys(all);
+    keys.sort(function(x,y){ return (all[y].ts||0)-(all[x].ts||0); });
+    var keep=sel.value;
+    sel.innerHTML='';
+    if(!keys.length){
+      var o0=D.createElement('option'); o0.value=''; o0.textContent='— এখনো কিছু সেভ করা হয়নি —';
+      sel.appendChild(o0); return;
+    }
+    keys.forEach(function(k){
+      var o=D.createElement('option');
+      o.value=k;
+      var nm=(k==='__auto')?'স্বয়ংক্রিয় (সর্বশেষ)':k;
+      var d=new Date(all[k].ts||0);
+      o.textContent=nm+' · '+bn(d.getDate())+'/'+bn(d.getMonth()+1)+' '+bn(('0'+d.getHours()).slice(-2))+':'+bn(('0'+d.getMinutes()).slice(-2));
+      sel.appendChild(o);
+    });
+    if(keep && all[keep]) sel.value=keep;
+  }
+  function doSave(loud){
+    var box=storeAll();
+    var nm='';
+    var inp=$('lySaveName');
+    if(inp && inp.value.trim()) nm=inp.value.trim();
+    else {
+      var sel=$('lySaves');
+      if(sel && sel.value && sel.value!=='__auto') nm=sel.value;
+    }
+    if(!nm) nm='__auto';
+    var pack=packNow(), str=JSON.stringify(pack);
+    if(str.length>4200000){ toast('অনেক বড় হয়ে গেছে — কিছু ছবি মুছে আবার চেষ্টা করুন'); return; }
+    box[nm]={ts:Date.now(), data:pack};
+    var total=JSON.stringify(box).length;
+    if(total>4700000){
+      /* সবচেয়ে পুরনো সেভগুলো মুছে জায়গা বানাই (স্বয়ংক্রিয় বাদে) */
+      var ks=Object.keys(box).filter(function(k){ return k!=='__auto'; })
+        .sort(function(x,y){ return (box[x].ts||0)-(box[y].ts||0); });
+      while(ks.length && JSON.stringify(box).length>4400000){ delete box[ks.shift()]; }
+    }
+    if(!storePut(box)){ info('সেভ করা যায়নি (ফোনের জায়গা কম)'); if(loud) toast('জায়গা কম — পুরনো সেভ মুছুন'); return; }
+    savesRefresh();
+    var s2=$('lySaves'); if(s2 && nm) { try{ s2.value=nm; }catch(e){} }
+    info('💾 সেভ হয়েছে · '+(nm==='__auto'?'স্বয়ংক্রিয়':nm)+' · '+bn(Math.round(str.length/1024))+' কেবি');
+    if(loud) toast('সেভ হয়েছে ✓ '+(nm==='__auto'?'':('(' + nm + ')')));
+  }
+  function scheduleSave(){
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(function(){ doSave(false); }, 700);
+  }
+  function restore(loud){
+    var sel=$('lySaves');
+    var nm=(sel && sel.value) ? sel.value : '__auto';
+    var box=storeAll();
+    if(!box[nm]){ if(loud) toast('এই নামে কিছু সেভ নেই'); return; }
+    unpack(box[nm].data);
+    var inp=$('lySaveName');
+    if(inp && nm!=='__auto') inp.value=nm;
+    info('📂 খোলা হয়েছে · '+(nm==='__auto'?'স্বয়ংক্রিয়':nm));
     if(loud) toast('সেভ করা কাজ খোলা হয়েছে ✓');
   }
+  function wipeSave(){
+    var sel=$('lySaves');
+    var nm=(sel && sel.value) ? sel.value : '';
+    if(!nm){ toast('আগে তালিকা থেকে একটা সেভ বাছুন'); return; }
+    var box=storeAll();
+    if(!box[nm]){ toast('এই নামে কিছু নেই'); return; }
+    delete box[nm];
+    storePut(box); savesRefresh();
+    info('সেভ মুছে ফেলা হয়েছে');
+    toast('সেভ মুছে ফেলা হয়েছে');
+  }
   function autoRestore(){
-    try{ if(localStorage.getItem(DKEY)) restore(false); }catch(e){}
+    var box=storeAll();
+    if(!Object.keys(box).length){
+      /* আগের এক-সেভ ভার্সন থেকে নিয়ে আসি */
+      try{
+        var old=localStorage.getItem(OLDKEY);
+        if(old){ box['__auto']={ts:Date.now(), data:JSON.parse(old)}; storePut(box); }
+      }catch(e){}
+    }
+    if(box['__auto']) restore(false);
+    else {
+      var ks=Object.keys(box);
+      if(ks.length){ var best=ks.sort(function(x,y){ return (box[y].ts||0)-(box[x].ts||0); })[0];
+        if(best){ var sel=$('lySaves'); if(sel) sel.value=best; unpack(box[best].data); } }
+    }
   }
 
-  /* ---------- প্রিন্ট ---------- */
   function buildSheets(){
     var dpi=300, out=[];
     LY.pages.forEach(function(pg){
@@ -944,7 +1114,7 @@
       b.setAttribute('data-bound','1');
       b.addEventListener('click', function(){ act(b.getAttribute('data-ly')); });
     });
-    bindCanvas(); bindSize();
+    bindCanvas(); bindSize(); bindBorder(); savesRefresh();
   }
 
   /* ---------- বাইরের জন্য ---------- */
@@ -953,6 +1123,7 @@
     setClose:setClose, setToast:setToast, setPrint:setPrint,
     save:function(){ doSave(true); }, restore:function(){ restore(true); },
     hasSave:function(){ try{ return !!localStorage.getItem(DKEY); }catch(e){ return false; } },
+    savesRefresh:savesRefresh,
     state:function(){ return {pages:LY.pages.length, items:LY.pages.map(function(p){return p.items.length;})}; },
     pdfBase64:function(){ var b=pdfBytes(); if(!b) return '';
       var s2=''; for(var i=0;i<b.length;i++) s2+=String.fromCharCode(b[i]); return btoa(s2); },
