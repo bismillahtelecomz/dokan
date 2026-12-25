@@ -92,6 +92,7 @@ select,input[type=text]{width:100%;padding:9px 11px;border:1.5px solid var(--lin
   </div>
   <div class="hsep"></div>
   <button class="hbtn" id="addBtn">➕ ছবি আনা</button>
+  <button class="hbtn" id="editBtn" style="background:#7c3aed;color:#fff">✏️ ছবি এডিট</button>
   <button class="hbtn" id="layoutBtn" style="background:#0d9488;color:#fff">🖼️ পেজ সাজান</button>
   <button class="hbtn" id="helpBtn">❓ সহায়তা</button>
 </header>
@@ -567,12 +568,21 @@ window.addEventListener('resize',function(){ renderPreview(); });
 syncSliders(); renderList(); renderPreview();
 })();
 </script>
+<script src="editor.js"></script>
 <script src="layout.js"></script>
 <script>
 /* 🖼️ পেজ সাজান — কম্পিউটারেও একই টুল (মাউসে টেনে সাজানো যায়) */
 (function(){
   var lb=document.getElementById('layoutBtn');
   if(lb) lb.addEventListener('click', function(){ LYTOOL.open(); });
+  var eb=document.getElementById('editBtn');
+  if(eb) eb.addEventListener('click', function(){
+    ED.pick({title:'✏️ ছবি এডিট', onDone:function(cv){
+      /* এডিট করা ছবি পেজ সাজান-এ বসিয়ে দিই */
+      LYTOOL.open();
+      setTimeout(function(){ if(LYTOOL.addImage) LYTOOL.addImage(cv); }, 120);
+    }});
+  });
 })();
 </script>
 </body>
