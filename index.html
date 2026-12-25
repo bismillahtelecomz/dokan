@@ -286,6 +286,9 @@ nav.tabs button.on .ico{transform:scale(1.14)}
       <button class="chip" data-f="delivered">ডেলিভারি</button>
     </div>
     <input class="inp" id="search" placeholder="🔍 নাম, টোকেন বা মোবাইল খুঁজুন" style="margin-bottom:12px" />
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button class="btn btn-out btn-sm" id="waPullBtn" style="flex:1">🔄 হোয়াটসঅ্যাপ/ফেসবুকের নতুন কাজ আনুন</button>
+    </div>
     <div id="jobList"></div>
   </section>
 
@@ -322,6 +325,12 @@ nav.tabs button.on .ico{transform:scale(1.14)}
       <h3 style="font-size:16px">📄 ডকুমেন্ট A4</h3>
       <div class="help">মোবাইলে তোলা যেকোনো কাগজের ছবি পুরো A4 পাতায় ছাপানোর জন্য।</div>
       <button class="btn btn-out" style="width:100%;margin-top:10px" data-tool="doc">খুলুন</button>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:16px">✏️ ছবি এডিট (Photoshop-এর মতো)</h3>
+      <div class="help">ছবি বাছুন → বড় স্ক্রিনে ক্রপ · ঘোরানো · আলো-রং · ব্যাকগ্রাউন্ড · ত্বক — সব ঠিক করুন → তারপর ঠিক করুন কোথায় ব্যবহার হবে (পাসপোর্ট / আইডি / ডকুমেন্ট / পেজ সাজান)।</div>
+      <button class="btn btn-main" style="width:100%;margin-top:10px" id="edOpenBtn">✏️ ছবি এডিট করুন</button>
     </div>
 
     <div class="card">
@@ -639,6 +648,23 @@ nav.tabs button.on .ico{transform:scale(1.14)}
 <div class="sheet" id="sheetLayout">
   <div class="sheet-bg" data-close="1"></div>
   <div class="sheet-body" id="lyHost"></div>
+</div>
+
+<!-- ✏️ এডিট করা ছবি কোথায় যাবে -->
+<div class="sheet" id="sheetSend">
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet-body">
+    <h3>এই ছবিটা কোথায় ব্যবহার করবেন?</h3>
+    <div class="help">এডিট করা ছবি রেডি — নিচের যেটা দরকার সেটা বাছুন।</div>
+    <div style="display:grid;gap:8px;margin-top:12px">
+      <button class="btn btn-main" data-send="pp">📸 পাসপোর্ট / স্ট্যাম্প শিট</button>
+      <button class="btn btn-amber" data-send="idf">🆔 আইডি কার্ড — সামনের পাশ</button>
+      <button class="btn btn-amber" data-send="idb">🆔 আইডি কার্ড — পিছনের পাশ</button>
+      <button class="btn btn-out" data-send="doc">📄 ডকুমেন্ট A4</button>
+      <button class="btn btn-out" data-send="ly">🖼️ পেজ সাজান</button>
+    </div>
+    <button class="btn btn-ghost" style="width:100%;margin-top:10px" data-close="1">বাতিল</button>
+  </div>
 </div>
 
 <!-- লোগো ঠিক করার শিট -->
@@ -3196,6 +3222,59 @@ function copyText(txt){
   } else { toast('কপি সম্ভব নয়'); }
 }
 
+/* ---------- হোয়াটসঅ্যাপ / ফেসবুক থেকে আসা কাজ টেনে আনা ---------- */
+var waPullBusy=false, waPullSeq=0;
+function pullRemoteJobs(silent){
+  var api=apiUrl();
+  if(!api){ if(!silent) toast('সেটিংসে Apps Script লিংক বসান'); return; }
+  if(waPullBusy){ if(!silent) toast('একটু আগে থেকেই আনা হচ্ছে…'); return; }
+  waPullBusy=true;
+  var cbName='__dokanJobs'+(++waPullSeq), finished=false;
+  window[cbName]=function(res){
+    finished=true;
+    try{
+      if(res && res.ok && res.jobs && res.jobs.length){
+        var added=0, upd=0;
+        res.jobs.forEach(function(r){
+          var tok=String(r.token||''); if(!tok) return;
+          var ex=null;
+          for(var i=0;i<db.jobs.length;i++){ if(String(db.jobs[i].token)===tok){ ex=db.jobs[i]; break; } }
+          if(ex){
+            var nItems=(ex.items||[]).length, rItems=(r.items||[]).length;
+            if((r.note||'')!==(ex.note||'') || rItems!==nItems){
+              ex.note=r.note||ex.note;
+              if(rItems) ex.items=r.items;
+              ex.remote=true; ex.updatedAt=now(); upd++;
+            }
+            return;
+          }
+          db.jobs.unshift({ id:'j'+now()+Math.floor(Math.random()*900),
+            token:tok, name:r.name||'কাস্টমার', phone:r.phone||'',
+            items:r.items||[], status:r.status||'received', note:r.note||'',
+            createdAt:r.createdAt||now(), paid:!!r.paid, remote:true });
+          added++;
+        });
+        if(added||upd){ save(); renderJobs(); }
+        if(!silent){
+          if(added) toast(bn(added)+'টা নতুন কাজ এসেছে ✓');
+          else if(upd) toast('কাজের তথ্য হালনাগাদ হয়েছে ✓');
+          else toast('নতুন কিছু নেই — সব দেখা হয়ে গেছে');
+        }
+      } else if(!silent){
+        toast(res && res.ok ? 'নতুন কিছু নেই' : 'পিন মেলেনি বা শিট পাওয়া যায়নি');
+      }
+    }catch(e){}
+    waPullBusy=false;
+  };
+  var u=api+'?jobs='+encodeURIComponent(db.settings.adminPin||'7513')+
+        '&callback='+cbName+'&cb='+Date.now();
+  var sc=document.createElement('script');
+  sc.src=u;
+  sc.onerror=function(){ waPullBusy=false; if(!silent) toast('ড্রাইভে পৌঁছানো যায়নি'); };
+  document.body.appendChild(sc);
+  setTimeout(function(){ if(!finished) waPullBusy=false; try{ sc.remove(); }catch(e){} }, 15000);
+}
+
 /* ---------- views ---------- */
 var currentFilter='all';
 function showView(v){
@@ -3418,6 +3497,7 @@ function showJobView(id, presetMsg){
     '</div>'+
     (statusUrl(j.token)? '<div class="note green" style="margin-top:12px">🔗 কাস্টমার এই কাজের অবস্থা অনলাইনে দেখতে পারবে। রশিদের QR স্ক্যান করলেই হবে।</div>':'')+
     (apiUrl()? '<a class="btn btn-out" style="width:100%;margin-top:9px;text-decoration:none;text-align:center;display:block" target="_blank" rel="noopener" href="'+esc(apiUrl()+'?files='+encodeURIComponent(db.settings.adminPin||'7513')+'&q='+encodeURIComponent(j.name||''))+'">📎 কাস্টমারের পাঠানো ফাইল</a>' : '')+
+    '<button class="btn btn-out" style="width:100%;margin-top:9px" id="jvEditPhoto">✏️ এই কাজের ছবি এডিট করুন</button>'+
     '<button class="btn btn-ghost" style="width:100%;margin-top:9px" id="jvEdit">✏️ কাজ সম্পাদনা</button>'+
     '<button class="btn btn-red btn-sm" style="width:100%;margin-top:9px" id="jvDel">🗑️ কাজটা মুছে ফেলুন</button>'+
     '<button class="btn btn-ghost" style="width:100%;margin-top:9px" id="jvClose">বন্ধ করুন</button>';
@@ -3425,6 +3505,7 @@ function showJobView(id, presetMsg){
   $('jvCopy').onclick=function(){ copyText($('jvMsg').value); };
   $('jvMsg').oninput=function(){ /* allow edits */ };
   document.querySelector('#jobViewBody .btn-out').onclick=function(){ printReceipt(j); };
+  $('jvEditPhoto').onclick=function(){ $('sheetJobView').classList.remove('on'); edStart({title:'✏️ #'+j.token+' — ছবি এডিট'}); };
   $('jvEdit').onclick=function(){ $('sheetJobView').classList.remove('on'); openJobSheet(j); };
   $('jvClose').onclick=function(){ $('sheetJobView').classList.remove('on'); };
   $('jvDel').onclick=function(){
@@ -4687,6 +4768,58 @@ $('printOneBtn').onclick=printOnePoster;
 $('printPosterBtn2').onclick=printPoster;
 fxMountPanels();
 ['input','change'].forEach(function(ev){ document.addEventListener(ev, fxChanged); });
+/* ---------- ✏️ ছবি এডিটর ---------- */
+function openLayoutTool(after){
+  $('sheetLayout').classList.add('on');
+  LYTOOL.setToast(toast);
+  LYTOOL.setPrint(function(list){ printPages(list); });
+  LYTOOL.setClose(function(){ $('sheetLayout').classList.remove('on'); });
+  LYTOOL.mount($('lyHost'));
+  if(window.__fxMount) window.__fxMount();
+  if(after) after();
+  LYTOOL.preview();
+}
+var ED_PENDING=null;
+function edSendOpen(cv){ ED_PENDING=cv; $('sheetSend').classList.add('on'); }
+function edStart(opts){
+  opts=opts||{};
+  ED.pick({title:opts.title||'✏️ ছবি এডিট', onDone:function(cv){
+    if(opts.then) opts.then(cv); else edSendOpen(cv);
+  }});
+}
+document.addEventListener('click', function(e){
+  var b=e.target.closest?e.target.closest('[data-send]'):null;
+  if(!b || !ED_PENDING) return;
+  var k=b.getAttribute('data-send'), cv=ED_PENDING;
+  $('sheetSend').classList.remove('on');
+  if(k==='pp'){
+    PP.img=cv; PP.zoom=1; PP.x=0; PP.y=0;
+    if($('ppZoom')) $('ppZoom').value=100;
+    if($('ppX')) $('ppX').value=0;
+    if($('ppY')) $('ppY').value=0;
+    $('sheetPassport').classList.add('on');
+    previewInto(buildPassport(96),'ppPrev');
+    toast('পাসপোর্ট শিটে বসেছে ✓');
+  } else if(k==='idf'){
+    ID.front=cv; $('sheetIdcard').classList.add('on');
+    previewInto(buildIdcard(96),'idPrev'); toast('সামনের পাশ বসেছে ✓');
+  } else if(k==='idb'){
+    ID.back=cv; $('sheetIdcard').classList.add('on');
+    previewInto(buildIdcard(96),'idPrev'); toast('পিছনের পাশ বসেছে ✓');
+  } else if(k==='doc'){
+    DOC.imgs.push(cv);
+    if($('docCount')) $('docCount').textContent=bn(DOC.imgs.length)+'টা ছবি';
+    $('sheetDoc').classList.add('on');
+    previewInto(buildDoc(96,0),'docPrev'); toast('ডকুমেন্টে যোগ হয়েছে ✓');
+  } else if(k==='ly'){
+    openLayoutTool(function(){
+      if(LYTOOL.addImage) LYTOOL.addImage(cv);
+    });
+    toast('পেজ সাজান-এ বসেছে ✓');
+  }
+});
+if($('edOpenBtn')) $('edOpenBtn').onclick=function(){ edStart(); };
+if($('waPullBtn')) $('waPullBtn').onclick=function(){ pullRemoteJobs(false); };
 $('photoInBtn').onclick=function(){
   if(!apiUrl()){ toast('আগে সেটিংসে Apps Script লিংক দিন'); return; }
   window.open(apiUrl()+'?files='+encodeURIComponent(db.settings.adminPin||'7513'),'_blank');
@@ -4718,11 +4851,14 @@ $('syncAllBtn').onclick=syncAll;
 $('ppPick').onclick=function(){ $('ppFile').click(); };
 $('ppFile').onchange=function(){
   var f=this.files&&this.files[0]; if(!f) return;
+  this.value='';
   loadImgFile(f,function(img){
-    PP.img=img; PP.zoom=1; PP.x=0; PP.y=0;
-    $('ppZoom').value=100; $('ppX').value=0; $('ppY').value=0;
-    previewInto(buildPassport(96),'ppPrev');
-    toast('ছবি যোগ হয়েছে ✓');
+    ED.open({img:img, title:'✏️ পাসপোর্ট ছবি ঠিক করুন', onDone:function(cv){
+      PP.img=cv; PP.zoom=1; PP.x=0; PP.y=0;
+      $('ppZoom').value=100; $('ppX').value=0; $('ppY').value=0;
+      previewInto(buildPassport(96),'ppPrev');
+      toast('ছবি ঠিক হয়ে বসেছে ✓');
+    }});
   });
 };
 $('ppSize').onchange=function(){
@@ -4745,12 +4881,20 @@ $('ppPrint').onclick=function(){
 $('idFrontPick').onclick=function(){ $('idFrontFile').click(); };
 $('idBackPick').onclick=function(){ $('idBackFile').click(); };
 $('idFrontFile').onchange=function(){
-  var f=this.files&&this.files[0]; if(!f) return;
-  loadImgFile(f,function(img){ ID.front=img; previewInto(buildIdcard(96),'idPrev'); toast('সামনের পাশ যোগ হয়েছে ✓'); });
+  var f=this.files&&this.files[0]; if(!f) return; this.value='';
+  loadImgFile(f,function(img){
+    ED.open({img:img, title:'✏️ আইডি কার্ড — সামনের পাশ', onDone:function(cv){
+      ID.front=cv; previewInto(buildIdcard(96),'idPrev'); toast('সামনের পাশ ঠিক হয়েছে ✓');
+    }});
+  });
 };
 $('idBackFile').onchange=function(){
-  var f=this.files&&this.files[0]; if(!f) return;
-  loadImgFile(f,function(img){ ID.back=img; previewInto(buildIdcard(96),'idPrev'); toast('পিছনের পাশ যোগ হয়েছে ✓'); });
+  var f=this.files&&this.files[0]; if(!f) return; this.value='';
+  loadImgFile(f,function(img){
+    ED.open({img:img, title:'✏️ আইডি কার্ড — পিছনের পাশ', onDone:function(cv){
+      ID.back=cv; previewInto(buildIdcard(96),'idPrev'); toast('পিছনের পাশ ঠিক হয়েছে ✓');
+    }});
+  });
 };
 $('idPrint').onclick=function(){
   if(!ID.front && !ID.back){ toast('আগে ছবি বাছুন'); return; }
@@ -4886,6 +5030,12 @@ document.addEventListener('click', function(e){
 
 load(); renderAll();
 
+/* চালু হওয়ার ৩ সেকেন্ড পর হোয়াটসঅ্যাপ/ফেসবুকের কাজ নিজে থেকে এনে নিই */
+setTimeout(function(){ pullRemoteJobs(true); }, 3000);
+document.addEventListener('visibilitychange', function(){
+  if(!document.hidden) setTimeout(function(){ pullRemoteJobs(true); }, 1200);
+});
+
 /* ---------- একাধিক ট্যাব/উইন্ডো সিঙ্ক ---------- */
 window.addEventListener('storage',function(e){
   if(e && e.key===LS){ load(); renderAll(); toast('অন্য ট্যাব থেকে আপডেট এসেছে'); }
@@ -4907,5 +5057,6 @@ if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
 })();
 </script>
 <script src="layout.js"></script>
+<script src="editor.js"></script>
 </body>
 </html>
