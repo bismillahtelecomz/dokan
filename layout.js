@@ -1125,6 +1125,30 @@
     hasSave:function(){ try{ return !!localStorage.getItem(DKEY); }catch(e){ return false; } },
     savesRefresh:savesRefresh,
     state:function(){ return {pages:LY.pages.length, items:LY.pages.map(function(p){return p.items.length;})}; },
+    addImage:function(src, wmm){
+      var page=lyPage();
+      var w=src.width||src.naturalWidth, h=src.height||src.naturalHeight;
+      if(!w||!h) return;
+      var it={img:(src.tagName?src:null)||src, thumb:'', data:'', type:'img',
+              fx0:0, fy0:0, fw:1, fh:1, rot:0};
+      /* এডিট করা ছবি হলে ছোট করে সেভের জন্য রাখি */
+      try{
+        var c=D.createElement('canvas'), k2=Math.min(1,1200/Math.max(w,h));
+        c.width=Math.round(w*k2); c.height=Math.round(h*k2);
+        c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+        it.data=c.toDataURL('image/jpeg',0.82); it.thumb=it.data;
+      }catch(e){}
+      var pw=wmm|| Math.min(page.w-16, Math.max(35, (page.w-16)*0.5));
+      var ph=pw*h/w;
+      if(ph>page.h-16){ ph=page.h-16; pw=ph*w/h; }
+      it.w=pw; it.h=ph;
+      it.x=(page.w-pw)/2; it.y=(page.h-ph)/2;
+      page.items.push(it); LY.sel=page.items.length-1;
+      if(mounted){ preview(); scheduleSave(); }
+      return true;
+    },
+    itemsCount:function(){ try{ return lyPage().items.length; }catch(e){ return -1; } },
+    pagesCount:function(){ try{ return LY.pages.length; }catch(e){ return -1; } },
     pdfBase64:function(){ var b=pdfBytes(); if(!b) return '';
       var s2=''; for(var i=0;i<b.length;i++) s2+=String.fromCharCode(b[i]); return btoa(s2); },
     geo:function(){ var p=lyPage(); return {w:p.w, h:p.h, pi:LY.pi, sel:LY.sel,
