@@ -251,9 +251,14 @@ nav.tabs button.on .ico{transform:scale(1.14)}
 .pay-strip .bk{background:linear-gradient(135deg,#e2136e,#a30c4b)}
 .pay-strip .ng{background:linear-gradient(135deg,#f5821f,#e35205)}
 .pay-strip b{display:block;font-size:13.5px;letter-spacing:.3px}
+.navback{position:fixed;left:12px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:520;display:none;
+  background:#0f2623;color:#eafffb;border:1px solid #1e4b43;border-radius:999px;padding:10px 17px;
+  font:inherit;font-weight:800;font-size:14.5px;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer}
+.navback.on{display:block}
 </style>
 </head>
 <body>
+<button class="navback" id="navBack" title="পিছনে">← পিছনে</button>
 
 <header class="hdr">
   <div class="hdr-top">
@@ -656,6 +661,18 @@ nav.tabs button.on .ico{transform:scale(1.14)}
   <div class="sheet-body">
     <h3>এই ছবিটা কোথায় ব্যবহার করবেন?</h3>
     <div class="help">এডিট করা ছবি রেডি — নিচের যেটা দরকার সেটা বাছুন।</div>
+    <div style="background:#f2faf8;border:1px solid #cfe9e3;border-radius:12px;padding:10px;margin-top:10px">
+      <div style="font-weight:800;font-size:13.5px;margin-bottom:7px">🖨️ পেজে বসানোর নিয়ম</div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span style="font-size:13px;font-weight:700">কত কপি:</span>
+        <button class="btn btn-ghost btn-sm" data-cnt="-1" style="padding:4px 12px">−</button>
+        <b id="edCopies" style="min-width:30px;text-align:center;font-size:16px">১</b>
+        <button class="btn btn-ghost btn-sm" data-cnt="1" style="padding:4px 12px">+</button>
+        <button class="btn btn-out btn-sm" data-or="long" id="edOrLong" style="margin-left:6px">লম্বা</button>
+        <button class="btn btn-out btn-sm" data-or="wide" id="edOrWide">চওড়া</button>
+      </div>
+      <input class="inp" id="edCmd2" placeholder="কমান্ড: ৬ কপি লম্বা / ৪ কপি চওড়া" style="margin:8px 0 0">
+    </div>
     <div style="display:grid;gap:8px;margin-top:12px">
       <button class="btn btn-main" data-send="pp">📸 পাসপোর্ট / স্ট্যাম্প শিট</button>
       <button class="btn btn-amber" data-send="idf">🆔 আইডি কার্ড — সামনের পাশ</button>
@@ -3222,6 +3239,53 @@ function copyText(txt){
   } else { toast('কপি সম্ভব নয়'); }
 }
 
+/* ---------- পিছনে যাওয়ার বাটন + ফোনের ব্যাক বাটন ---------- */
+var navDepth=0, navSkip=false, navTimer=null;
+function navCount(){
+  var n=document.querySelectorAll('.sheet.on').length;
+  if(document.querySelector('.edover.on')) n++;
+  return n;
+}
+function closeTop(){
+  var ed=document.querySelector('.edover.on');
+  if(ed && window.ED && ED.hasImage && ED.hasImage()){ ED.close(); return true; }
+  if(ed){ ed.className='edover'; return true; }
+  var sh=document.querySelectorAll('.sheet.on');
+  if(sh.length){ sh[sh.length-1].classList.remove('on'); return true; }
+  return false;
+}
+function syncNav(){
+  var n=navCount(), btn=$('navBack');
+  if(btn) btn.classList.toggle('on', n>0);
+  if(n>navDepth){
+    for(var i=navDepth;i<n;i++){
+      try{ history.pushState({dk:1},''); navDepth++; }catch(e){ navDepth=n; break; }
+    }
+  } else if(n<navDepth){
+    var d=navDepth-n; navDepth=n; navSkip=true;
+    try{ history.go(-d); }catch(e){}
+    setTimeout(function(){ navSkip=false; }, 350);
+  }
+}
+function navWatch(){
+  if(window.__navWatch) return;
+  window.__navWatch=1;
+  var obs=new MutationObserver(function(){
+    clearTimeout(navTimer); navTimer=setTimeout(syncNav, 50);
+  });
+  obs.observe(document.body, {subtree:true, attributes:true, attributeFilter:['class']});
+  window.addEventListener('popstate', function(){
+    if(navSkip) return;
+    var n=navCount();
+    if(n>0){
+      navDepth=Math.max(0, n-1);
+      closeTop();
+      var b=$('navBack'); if(b) b.classList.toggle('on', navDepth>0);
+    }
+  });
+  setTimeout(syncNav, 300);
+}
+
 /* ---------- হোয়াটসঅ্যাপ / ফেসবুক থেকে আসা কাজ টেনে আনা ---------- */
 var waPullBusy=false, waPullSeq=0;
 function pullRemoteJobs(silent){
@@ -4017,7 +4081,22 @@ function fxApply(img, maxPx){
   var im;
   try{ im=cx.getImageData(0,0,cw,ch); }catch(e){ img.__fx={key:key,canvas:cv}; return cv; }
   var d=im.data, n=cw*ch, i, o, q;
-  FX_COV = needBg ? fxMask_(d,cw,ch,fxHex_(fxBgColor_()), +FX.tol||75) : 0;
+  FX_COV = 0;
+  if(needBg){
+    var bgc=fxHex_(fxBgColor_());
+    if(window.ED && ED.autoMask){
+      /* এডিটরের নতুন (বেশি নির্ভুল) ব্যাকগ্রাউন্ড মোছা */
+      try{
+        var mk=ED.autoMask(d,cw,ch,+FX.tol||75), hit=0;
+        for(i=0;i<n;i++){
+          if(mk[i]){ o=i*4; d[o]=bgc.r; d[o+1]=bgc.g; d[o+2]=bgc.b; d[o+3]=255; hit++; }
+        }
+        FX_COV=hit/n;
+      }catch(e){ FX_COV = fxMask_(d,cw,ch,bgc,+FX.tol||75); }
+    } else {
+      FX_COV = fxMask_(d,cw,ch,bgc,+FX.tol||75);
+    }
+  }
   if(needBC){
     var br=(+FX.bright||100)/100, ct=(+FX.contrast||100)/100;
     for(i=0;i<n;i++){
@@ -4210,7 +4289,8 @@ function fxRepaint(){
     schedulePreview(function(){ previewInto(buildDoc(96,0),'docPrev'); });
   if(window.LYTOOL && $('sheetLayout') && $('sheetLayout').classList.contains('on')) LYTOOL.preview();
   Array.prototype.forEach.call(document.querySelectorAll('[data-fxnote]'), function(el){
-    el.textContent = (FX_COV>0.58) ? '⚠️ ছবির বড় অংশ ব্যাকগ্রাউন্ড বলে মনে হচ্ছে — ভুলে মুখ মুছে যেতে পারে, তাই মোছা হয়নি। মাত্রা কমিয়ে আবার দেখুন।' : '';
+    el.textContent = (FX_COV===0) ? 'ℹ️ ব্যাকগ্রাউন্ড আলাদা করা যায়নি — “ব্যাকগ্রাউন্ড মোছার মাত্রা” একটু বাড়িয়ে দেখুন, নয়তো ✏️ এডিটরে গিয়ে 🧽 ব্রাশ দিয়ে মুছে ফেলুন।'
+                    : (FX_COV>0.6 ? '⚠️ ছবির বড় অংশ মুছে গেছে — মাত্রা কমিয়ে দেখুন।' : '');
   });
 }
 function fxChanged(e){
@@ -4779,15 +4859,44 @@ function openLayoutTool(after){
   if(after) after();
   LYTOOL.preview();
 }
-var ED_PENDING=null;
-function edSendOpen(cv){ ED_PENDING=cv; $('sheetSend').classList.add('on'); }
+var ED_PENDING=null, ED_META={copies:1, orient:'long'};
+function edMetaShow(){
+  var el=$('edCopies'); if(el) el.textContent=bn(ED_META.copies);
+  var a1=$('edOrLong'), a2=$('edOrWide');
+  if(a1){ a1.style.background = ED_META.orient==='long'? 'linear-gradient(135deg,#0d9488,#2563eb)':'';
+          a1.style.color = ED_META.orient==='long'? '#fff':''; }
+  if(a2){ a2.style.background = ED_META.orient==='wide'? 'linear-gradient(135deg,#0d9488,#2563eb)':'';
+          a2.style.color = ED_META.orient==='wide'? '#fff':''; }
+}
+function edMetaCmd(t){
+  var raw=String(t||'').trim();
+  if(!raw) return;
+  var asc=raw.replace(/[০-৯]/g, function(c){ return '০১২৩৪৫৬৭৮৯'.indexOf(c); });
+  var m=asc.match(/([0-9]{1,2})\s*কপি/);
+  if(m) ED_META.copies=Math.max(1, Math.min(60, parseInt(m[1],10)));
+  if(asc.indexOf('লম্বা')>=0 || asc.indexOf('খাড়া')>=0) ED_META.orient='long';
+  if(asc.indexOf('চওড়া')>=0 || asc.indexOf('আড়া')>=0) ED_META.orient='wide';
+  edMetaShow();
+  toast('বসানো হবে: '+bn(ED_META.copies)+' কপি · '+(ED_META.orient==='long'?'লম্বা ভাবে':'চওড়া ভাবে'));
+}
+function edSendOpen(cv, meta){
+  ED_PENDING=cv;
+  if(meta && meta.copies) ED_META.copies=meta.copies;
+  if(meta && meta.orient) ED_META.orient=meta.orient;
+  edMetaShow();
+  $('sheetSend').classList.add('on');
+}
 function edStart(opts){
   opts=opts||{};
-  ED.pick({title:opts.title||'✏️ ছবি এডিট', onDone:function(cv){
-    if(opts.then) opts.then(cv); else edSendOpen(cv);
+  ED.pick({title:opts.title||'✏️ ছবি এডিট', onDone:function(cv, meta){
+    if(opts.then) opts.then(cv, meta); else edSendOpen(cv, meta);
   }});
 }
 document.addEventListener('click', function(e){
+  var cnt=e.target.closest?e.target.closest('[data-cnt]'):null;
+  if(cnt){ ED_META.copies=Math.max(1, Math.min(60, ED_META.copies+parseInt(cnt.getAttribute('data-cnt'),10))); edMetaShow(); return; }
+  var ori=e.target.closest?e.target.closest('[data-or]'):null;
+  if(ori){ ED_META.orient=ori.getAttribute('data-or'); edMetaShow(); return; }
   var b=e.target.closest?e.target.closest('[data-send]'):null;
   if(!b || !ED_PENDING) return;
   var k=b.getAttribute('data-send'), cv=ED_PENDING;
@@ -4812,14 +4921,25 @@ document.addEventListener('click', function(e){
     $('sheetDoc').classList.add('on');
     previewInto(buildDoc(96,0),'docPrev'); toast('ডকুমেন্টে যোগ হয়েছে ✓');
   } else if(k==='ly'){
+    var n=ED_META.copies||1;
     openLayoutTool(function(){
-      if(LYTOOL.addImage) LYTOOL.addImage(cv);
+      var got=0;
+      if(LYTOOL.addCopies) got=LYTOOL.addCopies(cv,{copies:n, orient:ED_META.orient});
+      else if(LYTOOL.addImage) { LYTOOL.addImage(cv); got=1; }
+      toast((typeof got==='number'&&got>0? bn(got)+'টা ছবি ':'')+'পেজ সাজান-এ বসেছে ✓');
     });
-    toast('পেজ সাজান-এ বসেছে ✓');
   }
 });
 if($('edOpenBtn')) $('edOpenBtn').onclick=function(){ edStart(); };
 if($('waPullBtn')) $('waPullBtn').onclick=function(){ pullRemoteJobs(false); };
+if($('navBack')) $('navBack').onclick=function(){ navDepth=Math.max(0, navCount()-1); closeTop(); var b2=$('navBack'); if(b2) b2.classList.toggle('on', navDepth>0); };
+var edCmd2=$('edCmd2');
+if(edCmd2){
+  edCmd2.addEventListener('keydown', function(e){
+    if(e.key==='Enter'){ e.preventDefault(); edMetaCmd(this.value); this.value=''; this.blur(); }
+  });
+}
+navWatch();
 $('photoInBtn').onclick=function(){
   if(!apiUrl()){ toast('আগে সেটিংসে Apps Script লিংক দিন'); return; }
   window.open(apiUrl()+'?files='+encodeURIComponent(db.settings.adminPin||'7513'),'_blank');
