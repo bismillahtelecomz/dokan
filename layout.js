@@ -164,6 +164,7 @@
       '<button class="lybtn ghost" data-ly="big">➕ বড়</button>'+
       '<button class="lybtn ghost" data-ly="small">➖ ছোট</button>'+
       '<button class="lybtn ghost" data-ly="front">⬆ সামনে আনুন</button>'+
+      '<button class="lybtn amber" data-ly="copy">📄 কপি করুন</button>'+
       '<button class="lybtn ghost" data-ly="del">🗑️ ছবি মুছুন</button>'+
     '</div>'+
     '<div class="lybar">'+
@@ -608,6 +609,13 @@
     if(!a){ toast('আগে পেজের ভেতরের ছবিতে চাপ দিন'); return; }
     if(k==='del'){ page.items.splice(LY.sel,1); LY.sel=-1; preview(); scheduleSave(); toast('ছবি মুছে গেছে'); return; }
     if(k==='front'){ page.items.splice(LY.sel,1); page.items.push(a); LY.sel=page.items.length-1; preview(); scheduleSave(); return; }
+    if(k==='copy'){
+      var dup={};
+      for(var kk2 in a) if(Object.prototype.hasOwnProperty.call(a,kk2)) dup[kk2]=a[kk2];
+      dup.x=Math.min(page.w-a.w, a.x+5); dup.y=Math.min(page.h-a.h, a.y+5);
+      page.items.push(dup); LY.sel=page.items.length-1;
+      preview(); scheduleSave(); toast('একটা কপি বসানো হলো'); return;
+    }
     if(k==='rotl'||k==='rotr') a.rot=(a.rot+(k==='rotr'?90:270))%360;
     if(k==='big'||k==='small'){
       var f=(k==='big')?1.12:0.89, cx=a.x+a.w/2, cy=a.y+a.h/2;
@@ -1118,6 +1126,63 @@
   }
 
   /* ---------- বাইরের জন্য ---------- */
+  /* এক ছবির অনেক কপি পেজে বসানো (কত কপি · লম্বা/চওড়া · মাপ) */
+  function placeCopies(src, opt){
+    if(!src) return false;
+    var page=lyPage();
+    var sw=src.width||src.naturalWidth, sh=src.height||src.naturalHeight;
+    if(!sw||!sh) return false;
+    var copies=Math.max(1, Math.min(60, parseInt(opt.copies||1,10)));
+    var orient=opt.orient||'long';
+    var d=null;
+    try{
+      var c=D.createElement('canvas'), sc=Math.min(1,900/Math.max(sw,sh));
+      c.width=Math.round(sw*sc); c.height=Math.round(sh*sc);
+      c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+      d=c.toDataURL('image/jpeg',0.76);
+    }catch(e){ d=''; }
+    var base={ type:'img', img:src, data:d, thumb:d, fx0:0, fy0:0, fw:1, fh:1, rot:0 };
+
+    if(copies===1 || opt.free){
+      /* একটা ছবি — وسطে, বড় করে */
+      var pw=opt.wmm || Math.min(page.w-16, Math.max(35, (page.w-16)*0.5));
+      var ph=pw*sh/sw;
+      if(opt.orient==='wide'){ var t2=pw; pw=ph; ph=t2; }
+      if(ph>page.h-16){ ph=page.h-16; pw=ph*sw/sh; }
+      var it={};
+      for(var k1 in base) it[k1]=base[k1];
+      it.w=pw; it.h=ph; it.x=(page.w-pw)/2; it.y=(page.h-ph)/2;
+      page.items.push(it); LY.sel=page.items.length-1;
+      if(mounted){ preview(); scheduleSave(); }
+      return true;
+    }
+    /* অনেক কপি — লম্বা (৩৫×৪৫) বা চওড়া (৪৫×৩৫) সাজানো */
+    var cw = orient==='wide'? 45 : 35, chh = orient==='wide'? 35 : 45;
+    var gap=4, mx=6, my=6;
+    var cols=Math.max(1, Math.floor((page.w-2*mx+gap)/(cw+gap)));
+    var rows=Math.ceil(copies/cols);
+    var needH=rows*chh+(rows-1)*gap;
+    if(needH > page.h-2*my){                       /* না ধরলে কপি কমাই */
+      var fitRows=Math.max(1, Math.floor((page.h-2*my+gap)/(chh+gap)));
+      rows=fitRows; cols=Math.max(1, Math.ceil(copies/fitRows));
+      cols=Math.min(cols, Math.floor((page.w-2*mx+gap)/(cw+gap)));
+      copies=Math.min(copies, cols*rows);
+    }
+    var totalW=cols*cw+(cols-1)*gap;
+    var startX=Math.max(mx, (page.w-totalW)/2);
+    var startY=my;
+    for(var i=0;i<copies;i++){
+      var it2={};
+      for(var k2 in base) it2[k2]=base[k2];
+      it2.w=cw; it2.h=chh;
+      it2.x=startX + (i%cols)*(cw+gap);
+      it2.y=startY + Math.floor(i/cols)*(chh+gap);
+      page.items.push(it2);
+    }
+    LY.sel=page.items.length-1;
+    if(mounted){ preview(); scheduleSave(); }
+    return copies;
+  }
   W.LYTOOL={
     mount:mount, open:function(){ mount(); }, preview:preview, close:close,
     setClose:setClose, setToast:setToast, setPrint:setPrint,
@@ -1125,28 +1190,13 @@
     hasSave:function(){ try{ return !!localStorage.getItem(DKEY); }catch(e){ return false; } },
     savesRefresh:savesRefresh,
     state:function(){ return {pages:LY.pages.length, items:LY.pages.map(function(p){return p.items.length;})}; },
-    addImage:function(src, wmm){
-      var page=lyPage();
-      var w=src.width||src.naturalWidth, h=src.height||src.naturalHeight;
-      if(!w||!h) return;
-      var it={img:(src.tagName?src:null)||src, thumb:'', data:'', type:'img',
-              fx0:0, fy0:0, fw:1, fh:1, rot:0};
-      /* এডিট করা ছবি হলে ছোট করে সেভের জন্য রাখি */
-      try{
-        var c=D.createElement('canvas'), k2=Math.min(1,1200/Math.max(w,h));
-        c.width=Math.round(w*k2); c.height=Math.round(h*k2);
-        c.getContext('2d').drawImage(src,0,0,c.width,c.height);
-        it.data=c.toDataURL('image/jpeg',0.82); it.thumb=it.data;
-      }catch(e){}
-      var pw=wmm|| Math.min(page.w-16, Math.max(35, (page.w-16)*0.5));
-      var ph=pw*h/w;
-      if(ph>page.h-16){ ph=page.h-16; pw=ph*w/h; }
-      it.w=pw; it.h=ph;
-      it.x=(page.w-pw)/2; it.y=(page.h-ph)/2;
-      page.items.push(it); LY.sel=page.items.length-1;
-      if(mounted){ preview(); scheduleSave(); }
-      return true;
+    addImage:function(src, opt){
+      return placeCopies(src, opt||{});
     },
+    addCopies:function(src, opt){
+      return placeCopies(src, opt||{});
+    },
+    selInfo:function(){ try{ var a=lyPage().items[LY.sel]; return a? {x:a.x,y:a.y,w:a.w,h:a.h,rot:a.rot}:null; }catch(e){ return null; } },
     itemsCount:function(){ try{ return lyPage().items.length; }catch(e){ return -1; } },
     pagesCount:function(){ try{ return LY.pages.length; }catch(e){ return -1; } },
     pdfBase64:function(){ var b=pdfBytes(); if(!b) return '';
